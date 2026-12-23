@@ -356,6 +356,8 @@ def test_reading(tmp_path):
     d = Desktop(elements=[el("Compose")])
     e = make(tmp_path, d)
     assert e.handle("what's on my screen").text == "You're in Google Chrome: Inbox. You can click Compose."
+    d.els[CHROME.hwnd] = [el("Close"), el("First name", s.BOX), el("Newsletter", s.CHECK), el("Reply"), el("Minimize")]
+    assert e.handle("what's on my screen").text.endswith("You can click Newsletter, Reply, First name, Close, Minimize.")
     d.words = "word " * 300
     r = e.handle("read the page")
     assert len(r.text.split()) < 100 and r.text.endswith("That's the start of it.")

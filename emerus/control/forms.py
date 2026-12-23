@@ -23,6 +23,7 @@ DETAILS: list[tuple[str, str, str]] = [
     ("school", "School or college", r"school(?: name)?|college(?: name)?|university(?: name)?|institut(?:e|ion)(?: name)?"),
     ("name", "Full name", r"(?:your |full |student |candidate |applicant |contact )?name"),
 ]
+_SOMEONE = re.compile(r"father|mother|parent|guardian|emergency|friend|spouse|nominee|referr?er|manager|teacher", re.I)
 TITLES = {k: t for k, t, _ in DETAILS}
 _NOT_YOU = re.compile(r"\b(?:user ?name|company|father|mother|parent|guardian|emergency|friend|spouse|nominee|referr?er|manager|teacher|event|file|project|product|"
                       r"domain|host|line 2|line two|2nd|alternate|secondary)\b", re.I)
@@ -42,6 +43,11 @@ def detail_for(label: str) -> Optional[str]:
         if re.fullmatch(rf"(?:{rx})", t):
             return k
     return None
+
+
+def wants_a_name(label: str) -> bool:
+    """Does this box ask for a person's name, yours or someone else's?"""
+    return detail_for(label) in ("name", "first_name", "last_name") or bool(_SOMEONE.search(label) and re.search(r"name", label, re.I))
 
 
 def clean(details: object) -> dict[str, str]:

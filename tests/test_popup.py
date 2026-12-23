@@ -96,6 +96,67 @@ def test_the_bar_says_what_emerus_says(popup):
     assert popup.says.text() == "No microphone."
 
 
+def _finish(popup, reply, spoken=True):
+    popup.show_heard("a request")
+    popup.set_state("Processing", "x")
+    popup.show_reply(reply)
+    if spoken:
+        popup.set_state("Speaking", reply)
+    popup.set_state("Listening", "Go ahead.")
+
+
+def test_the_text_goes_soon_after_it_is_done(popup):
+    popup.appear(focus=False)
+    popup.set_mic(True)
+    hides = []
+    popup.activity.connect(lambda: hides.append(1))
+    _finish(popup, "Done.")
+    popup._shown_at -= 5  # it was read out for a while
+    popup.set_state("Speaking", "Done.")
+    popup.set_state("Listening", "Go ahead.")
+    assert popup._done_timer.remainingTime() <= 1100 and popup.says.text() == "Done."
+    count = len(hides)
+    popup._done_timer.timeout.emit()
+    assert popup.says.isHidden() and not popup.bar.isHidden() and not popup.mic_dot.isHidden()  # still listening
+    assert popup.isVisible() and len(hides) == count  # clearing it isn't activity
+    popup.set_state("Listening", "Go ahead.")
+    assert popup.says.isHidden()  # the hint doesn't take its place
+    popup.set_mic(False)
+    assert popup.bar.isHidden()
+    popup.show_heard("next")
+    assert popup.says.text() == "next" and not popup.bar.isHidden()
+
+
+def test_there_is_time_to_read_what_was_not_said(popup):
+    popup.appear(focus=False)
+    _finish(popup, "x" * 100, spoken=False)
+    assert 5000 < popup._done_timer.remainingTime() < 6100
+    _finish(popup, "x" * 900, spoken=False)
+    assert popup._done_timer.remainingTime() <= 12700  # Qt may round by 5%
+
+
+def test_text_stays_while_emerus_talks_or_waits_for_an_answer(popup):
+    popup.appear(focus=False)
+    _finish(popup, "9 AM or 9 PM?")
+    popup.waiting = lambda: True
+    popup._done_timer.timeout.emit()
+    assert popup.says.text() == "9 AM or 9 PM?" and popup._done_timer.isActive()  # looks again shortly
+    popup.waiting = lambda: False
+    popup.set_state("Speaking", "9 AM or 9 PM?")
+    assert not popup._done_timer.isActive()
+    popup.set_state("Error", "No microphone.")
+    assert popup.says.text() == "No microphone." and not popup._done_timer.isActive()
+
+
+def test_a_reply_that_came_while_hidden_waits_for_you(popup):
+    popup.set_state("Listening", "x")
+    popup.show_reply("Reminder: call Maya")
+    popup._done_timer.timeout.emit()
+    assert popup.says.text() == "Reminder: call Maya"
+    popup.appear(focus=False)
+    assert popup.says.text() == "Reminder: call Maya" and popup._done_timer.isActive()
+
+
 def test_clicking_the_shark_mutes_and_dragging_it_moves_the_popup(popup):
     clicks = []
     popup.mute_clicked.connect(lambda: clicks.append(1))

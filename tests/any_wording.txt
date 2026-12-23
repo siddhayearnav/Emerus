@@ -1,0 +1,218 @@
+# start_dictation
+dictation pad
+open dictation pad
+open the dictation pad
+open up the dictation pad
+show me the dictation pad
+bring up dictation
+turn on dictation
+dictation on
+dictation mode
+enable dictation
+launch the dictation pad
+i need the dictation pad
+can you get me the dictation pad
+start the dictation feature
+pull up the notepad for dictation
+the dictation pad please
+switch on dictation mode
+# create_reminder
+put a reminder to call mom at 5 PM
+put a reminder at 5 PM to call mom
+put in a reminder to call mom at 5 PM
+put up a reminder for 5 PM to call mom
+set a reminder to call mom at 5 PM
+set me a reminder to call mom at 5 PM
+set reminder call mom 5 PM
+make a reminder to call mom at 5 PM
+make me a reminder for calling mom at 5 PM
+create a reminder to call mom at 5 PM
+add a reminder to call mom at 5 PM
+add reminder call mom at 5 PM
+new reminder call mom at 5 PM
+a reminder to call mom at 5 PM
+reminder to call mom at 5 PM
+reminder at 5 PM call mom
+i want a reminder to call mom at 5 PM
+i need a reminder at 5 PM to call mom
+give me a reminder to call mom at 5 PM
+schedule a reminder to call mom at 5 PM
+remind me to call mom at 5 PM
+remind me at 5 PM to call mom
+remind me about calling mom at 5 PM
+remind to call mom at 5 PM
+can you remind me that i have to call mom at 5 PM
+please put one reminder for calling mom at 5 PM
+keep a reminder to call mom at 5 PM
+save a reminder to call mom at 5 PM
+at 5 PM remind me to call mom
+tomorrow at 5 PM put a reminder to call mom
+throw in a reminder to call mom at 5 PM
+leave a reminder to call mom at 5 PM
+write a reminder to call mom at 5 PM
+start a reminder to call mom at 5 PM
+get me a reminder to call mom at 5 PM
+send me a reminder to call mom at 5 PM
+i'd like a reminder at 5 PM to call mom
+# create_reminder alarm
+put an alarm for 7 AM
+put an alarm at 7 AM
+make an alarm for 7 AM
+create an alarm for 7 AM
+add an alarm for 7 AM
+alarm at 7 AM
+alarm for 7 AM
+give me an alarm at 7 AM
+i need an alarm for 7 AM
+new alarm 7 AM
+schedule an alarm for 7 AM
+turn on an alarm for 7 AM
+get me up at 7 AM
+set alarm 7 AM
+put a timer for 10 minutes
+make a timer for 10 minutes
+start a timer for 10 minutes
+10 minute timer
+timer 10 minutes
+timer for 10 minutes
+give me a 10 minute timer
+i need a timer for 10 minutes
+create a 10 minute timer
+run a timer for 10 minutes
+# lockin_on
+lock in
+lock in mode
+open lock in
+open lock in mode
+turn on lock in
+enable lock in
+start lock in mode
+lock me in
+activate lock in mode
+put me in lock in mode
+go into lock in
+launch lock in
+lock in mode on
+i want lock in mode
+switch on lock in
+# lockin_off
+unlock
+unlock it
+unlock me
+unlock please
+turn off lock in
+close lock in mode
+lock in off
+lock in mode off
+disable lock in
+get out of lock in
+stop lock in mode
+take me out of lock in
+unlock now
+exit lock in
+i want to unlock
+lock out
+# dnd_on
+do not disturb
+turn on do not disturb
+enable do not disturb
+open do not disturb
+do not disturb mode
+do not disturb on
+put do not disturb on
+start do not disturb mode
+activate dnd
+# dnd_off
+turn off do not disturb
+do not disturb off
+close do not disturb
+disable do not disturb mode
+switch off dnd
+# pomodoro_start
+pomodoro
+start pomodoro
+open pomodoro
+open the pomodoro timer
+turn on pomodoro
+pomodoro mode
+i want a pomodoro
+enable pomodoro
+# pomodoro_stop
+stop pomodoro
+turn off pomodoro
+close pomodoro
+pomodoro off
+# screenshot
+screenshot
+screenshot please
+take a screenshot
+grab a screenshot
+capture the screen
+get a screenshot
+make a screenshot
+i need a screenshot
+# calendar_list
+calendar
+open calendar
+open my calendar
+show my calendar
+check my calendar
+what's on my calendar
+read my calendar
+# daily_brief
+daily brief
+open daily brief
+start my daily brief
+give me the brief
+show me my daily brief
+# list_reminders
+reminders
+my reminders
+show reminders
+open reminders
+open my reminders
+list reminders
+check my reminders
+do i have reminders
+# list_deadlines
+deadlines
+my deadlines
+open deadlines
+show me my deadlines
+check deadlines
+# island_show
+music island
+open music island
+turn on the music island
+show music island
+bring up the music island
+# island_hide
+close music island
+turn off the music island
+hide music island
+# add_deadline
+put a deadline for physics on Friday
+set a deadline for physics on Friday
+make a deadline for physics on Friday
+create a deadline for physics on Friday
+new deadline physics Friday
+put physics as a deadline for Friday
+i have a deadline for physics on Friday
+# focus_report
+focus stats
+open focus stats
+show my focus stats
+# pause_listening
+mic off
+turn off the mic
+close the mic
+mute the mic
+# list_routines
+routines
+show my routines
+open routines
+# music_pause
+pause
+pause music
+pause the song
+hold the song

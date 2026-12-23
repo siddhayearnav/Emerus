@@ -18,11 +18,10 @@ NOW = datetime(2026, 12, 18, 14, 0)
 
 @pytest.mark.parametrize("text,rest", [
     ("Hey Emerus.", ""),
-    ("Yo, Emerus!", ""),
     ("hey emeris", ""),
     ("Hey Emerus, lock in.", "lock in"),
     ("Emerus lock in", "lock in"),
-    ("Yo Emerus play some jazz", "play some jazz"),
+    ("Emerus play some jazz", "play some jazz"),
 ])
 def test_wake_phrase_matches(text, rest):
     assert match_wake(text) == rest
@@ -43,7 +42,7 @@ class FakeSTT:
     def check(self):
         return True, "ok"
 
-    def transcribe(self, audio, prompt=None):
+    def transcribe(self, audio, prompt=None, names=None):
         self.prompts.append(prompt)
         return self.text
 

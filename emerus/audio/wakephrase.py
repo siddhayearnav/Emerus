@@ -1,4 +1,4 @@
-"""Wake phrase "Hey Emerus" / "Yo Emerus" using the local speech model.
+"""Wake phrase "Hey Emerus" or just "Emerus" using the local speech model.
 
 openWakeWord has no pretrained "Emerus" model, so this detector listens for
 short bursts of speech and transcribes them with the same local whisper.cpp
@@ -9,6 +9,8 @@ Anything else is thrown away immediately.
 - It only runs whisper when it hears something louder than the room noise,
   but it does use more CPU than openWakeWord while people are talking nearby.
 - You can say the request in the same breath: "Hey Emerus, lock in".
+- Told to expect "Emerus", the speech model writes it for many similar words too ("memories",
+  "Emma", "numerous"). So without "Hey" the sound is checked a second time, against those words.
 - If you switched it on (Commands page), your own phrases also work alone. Then
   the whole burst has to be exactly that phrase, with a pause after it.
 - "Anubhav" always works alone, in the same way.
@@ -31,14 +33,17 @@ END_SILENCE = 0.45  # seconds of quiet that ends a burst
 CHECK_PAUSE = 0.16  # a pause this short is enough for a first check, so the popup isn't kept waiting
 CHECK_AT = 1.2  # seconds; if you're still talking by now, check anyway and pop up mid-sentence
 MAX_BURST = 3.0  # seconds; longer bursts are checked, then continued by the pipeline
-PROMPT = "Hey Emerus. Yo Emerus. Emerus, lock in. Hey Emerus, open Spotify and play a song."
+PROMPT = "Hey Emerus. Emerus, lock in. Hey Emerus, open Spotify and play a song."
+# For the second listen to "Emerus" without "Hey": similar words, so that they're written as what they are.
+NAME_PROMPT = "Hey Emma. America. Emirates, Emerus, numerous, amorous, summer. Marcus."
 
 # For the first, early look. Similar names are in here too, so that "Hey Emma" is written as
 # "Hey Emma" instead of being bent into "Hey Emerus".
-EARLY_PROMPT = "Hey Emerus, open Spotify. Hey Emma, are you there? Yo Emerus, play some music. Hey Marcus. Okay, America."
+EARLY_PROMPT = "Hey Emerus, open Spotify. Hey Emma, are you there? Emerus, play some music. Hey Marcus. Okay, America."
 OTHER_NAMES = {"emma", "marcus", "america", "siri", "alexa", "google", "mirror", "amir", "emily", "mary", "merry"}
 
-PREFIXES = {"hey", "hi", "yo", "ok", "okay", "hay", "a", "yeah"}
+NOT_THE_NAME = {"emirates", "numerous", "embers", "emerson", "emeritus", "emmers", "camaros"}  # spelled a lot like it
+PREFIXES = {"hey", "hi", "ok", "okay", "hay", "a", "yeah"}
 NEARLY_HEY = {"pay", "they", "say", "day", "hate", "head"}  # only right before a clear "Emerus"
 KNOWN_MISHEARINGS = {"emerus", "emeris", "emirus", "emmerus", "amerus", "emerest", "emarus", "emeras",
                      "imerus", "emerous", "amaris", "emiris", "emerys", "emmeris", "hamorous", "amorous"}
@@ -66,8 +71,8 @@ def could_be_wake(text: str) -> bool:
 def match_wake(text: str) -> Optional[str]:
     """If `text` starts with the wake phrase, return what came after it ("" if nothing).
 
-    "hey/yo emerus ..." always counts. A bare "emerus" counts only when a
-    request follows ("emerus lock in"), to cut down on accidental wakes.
+    "hey emerus ..." always counts. A bare "emerus" counts here only when a
+    request follows ("emerus lock in"); see just_the_name() for the name alone.
     """
     found = list(re.finditer(r"[A-Za-z0-9']+", text))
     words = [m.group(0) for m in found]
@@ -94,6 +99,12 @@ def match_wake(text: str) -> Optional[str]:
         again = match_wake(rest)
         return rest if again is None else again
     return rest
+
+
+def just_the_name(text: str) -> bool:
+    """Is this "Emerus" and nothing else?"""
+    words = re.findall(r"[A-Za-z0-9']+", text)
+    return len(words) == 1 and _is_emerus(words[0], 0.8)
 
 
 class WakePhrase:
@@ -129,7 +140,7 @@ class WakePhrase:
         ok, msg = self.stt.check()
         if not ok:
             return False, msg
-        return True, "Listening for “Hey Emerus” or “Yo Emerus” with the local speech model"
+        return True, "Listening for “Hey Emerus” or “Emerus” with the local speech model"
 
     def load(self) -> None:
         ok, msg = self.check()
@@ -167,6 +178,13 @@ class WakePhrase:
         if len(audio) > SAMPLE_RATE * 2.2 or not (dogs.meant(text) or dogs.perhaps(text)):
             return False
         return dogs.said(self.stt.transcribe(audio, prompt=dogs.PROMPT))
+
+    def surely_emerus(self, audio: np.ndarray, rest: str) -> bool:
+        """A second listen, for "Emerus" without "Hey". `rest` is what came after it the first time."""
+        words = re.findall(r"[a-z']+", self.stt.transcribe(audio, prompt=NAME_PROMPT).lower())
+        if rest and words == re.findall(r"[a-z']+", rest.lower()) or words[1:2] == ["emerus"]:
+            return True  # it left the name out, or wrote a similar one first
+        return bool(words) and words[0] not in NOT_THE_NAME and (words[0] == "emmaus" or _is_emerus(words[0]))
 
     def detect(self, frame: np.ndarray) -> bool:
         rms = self._rms(frame)
@@ -225,6 +243,10 @@ class WakePhrase:
             return over and self._wake_for_the_name(quiet)  # not over yet: "Anubhav is coming" isn't a call
         text = self.stt.transcribe(audio, prompt=self.prompt if over else EARLY_PROMPT)
         rest = match_wake(text)
+        if rest is None and over and just_the_name(text):
+            rest = ""
+        if rest is not None and _is_emerus(re.findall(r"[A-Za-z0-9']+", text)[0]) and not self.surely_emerus(audio, rest):
+            rest = None
         if rest is not None and not over and quiet >= CHECK_PAUSE and len(re.findall(r"\bhey\b", text, re.I)) > 1:
             # Whisper repeats itself when it isn't sure, so look again when the pause is over.
             # (While you're still talking, the whole request is checked again anyway.)

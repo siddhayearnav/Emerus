@@ -34,6 +34,7 @@ from emerus.assistant.dictation import DictationSession
 from emerus.assistant import dogs, early
 from emerus.assistant.engine import Engine, Reply
 from emerus.audio import ownvoice
+from emerus.audio.composing import ComposingMixin
 from emerus.audio.ownvoice import OwnVoice
 from emerus.audio.stt import SAMPLE_RATE, SpeechToText
 from emerus.audio.times import ResponseTimes
@@ -45,6 +46,7 @@ log = logging.getLogger("emerus.pipeline")
 LISTENING, PROCESSING, SPEAKING, PAUSED, ERROR = "Listening", "Processing", "Speaking", "Paused", "Error"
 GREETINGS = ["Hey! How can I help?", "Hi! What can I do for you?"]
 IN_CONVERSATION = "Go ahead, no need to say Hey Emerus."
+WRITING = "Writing with you. Say “that’s it” when you’re done."
 GUESS_AFTER = 0.16  # seconds of quiet before recognition starts (it's thrown away if you go on)
 QUICK_END = 0.45  # quiet needed after something that is clearly a whole request
 SLOW_END = 1.2  # quiet needed after something that stops mid-sentence ("remind me to ...")
@@ -168,7 +170,7 @@ class Microphone:
             return None
 
 
-class VoicePipeline(QObject):
+class VoicePipeline(ComposingMixin, QObject):
     state_changed = Signal(str, str)  # state, detail
     mic_active = Signal(bool)
     heard = Signal(str)  # shown briefly in the popup, never stored
@@ -179,6 +181,8 @@ class VoicePipeline(QObject):
     woken = Signal()  # the wake phrase was heard
     false_alarm = Signal()  # it turned out not to be the wake phrase after all
     conversation_ended = Signal()  # quiet for a while: the wake phrase is needed again
+    compose_changed = Signal(dict)  # the email or message on the card
+    compose_copy = Signal(str)  # put this text on the clipboard
     dictation_active = Signal(bool)  # dictation pad on/off
     dictation_text = Signal(str)  # full pad text (kept in memory only)
     dictation_saved = Signal(str)  # path the text was saved to by voice
@@ -190,6 +194,9 @@ class VoicePipeline(QObject):
         super().__init__()
         self.engine = engine
         self.engine.progress = self.working.emit
+        if self.engine.composer is not None:
+            self.engine.composer.on_change = self.compose_changed.emit
+            self.engine.composer.working = self.working.emit
         self.c = components
         self.get = settings_get
         self.on_after = on_after
@@ -213,6 +220,7 @@ class VoicePipeline(QObject):
         self._early_at = 0.0
         self.times = ResponseTimes()
         self._deaf_until = 0.0  # the dogs are barking until then, so the microphone stays off
+        self._showing = False  # is the popup on screen?
         self._ignore_until = 0.0  # Emerus's own greeting is playing until then
         self._more_said = False
         self._voiced = 0.0
@@ -337,6 +345,8 @@ class VoicePipeline(QObject):
             self._state(PAUSED, "Click the microphone to turn it back on.")
         elif self.dictating and self.voice_ok:
             self._state(LISTENING, "Dictation on. Say stop dictation to finish.")
+        elif self.composing and self.voice_ok:
+            self._state(LISTENING, WRITING)
         elif self.in_conversation and self.voice_ok:
             self._state(LISTENING, IN_CONVERSATION)
         elif self.wake_ok:
@@ -416,9 +426,16 @@ class VoicePipeline(QObject):
                 log.warning("Couldn't prepare a greeting: %s", e)
                 return
 
+    def set_showing(self, showing: bool) -> None:
+        """The popup opened or closed. While it shows, no wake phrase is needed, however it was opened."""
+        self._showing = showing
+        if showing:
+            self._dismissed.clear()
+            self._cmds.put(("noop", None))
+
     @property
     def in_conversation(self) -> bool:
-        return self._talk_until > 0 and not self.paused and not self._dismissed.is_set()
+        return (self._talk_until > 0 or self._showing and self.wake_ok) and not self.paused and not self._dismissed.is_set()
 
     def _keep_talking(self) -> None:
         """Start or extend the time in which no wake phrase is needed."""
@@ -457,6 +474,11 @@ class VoicePipeline(QObject):
             self._greet()
             self._keep_talking()
         left = self._talk_until - time.monotonic()
+        if left <= 0 and self._showing and self.wake_ok:
+            # The quiet time is over, but you can still see the popup. autohide.py decides when it goes.
+            self._talk_until = self._talk_until or time.monotonic()
+            self._asked = False
+            left = 1.0
         if left <= 0:
             self._talk_until = 0.0
             self._asked = False
@@ -486,11 +508,15 @@ class VoicePipeline(QObject):
             self._process_text(called or text or self._early.text, spoken=True)
         elif called == "":  # "Hey Emerus" again
             self._called(time.monotonic() - self._quiet_since)
-        elif called or (text and self.engine.is_request(text, strict=self._music_on(), asked=self._asked)):
+        elif called or (text and self._for_me(text)):
             self._asked = False
             self._process_text(called or text, spoken=True)
         # Anything else is talk in the room or a song's lyrics: leave it alone.
         self._idle_state()
+
+    def _for_me(self, text: str) -> bool:
+        music = self._music_on()  # lyrics get heard too, so then only clear commands count
+        return self.engine.is_request(text, strict=music, asked=self._asked) or not music and self.engine.nearly_request(text)
 
     def _after_greeting(self, text: str) -> str:
         from emerus.audio.wakephrase import match_wake
@@ -560,6 +586,9 @@ class VoicePipeline(QObject):
             self._keep_talking()
             self._idle_state()
             return True
+        if cmd == "compose":
+            self._compose_cmd(*arg)
+            return True
         if cmd == "dict_start":
             self._begin_dictation()
             self._idle_state()
@@ -600,6 +629,10 @@ class VoicePipeline(QObject):
                 self._handle_cmds(block=False)
             else:
                 self._handle_cmds(block=True)  # typed text still goes to the pad
+            return
+
+        if self.composing:
+            self._compose_tick()
             return
 
         if self._ptt.is_set() and self.voice_ok:
@@ -704,6 +737,8 @@ class VoicePipeline(QObject):
 
     def _pause_needed(self, text: str, normal: float) -> float:
         """How much quiet means you're done, given what you said so far."""
+        if self.composing:
+            return self._compose_pause(text)
         try:
             finished = self.engine.sounds_finished(text)
         except Exception as e:
@@ -714,12 +749,17 @@ class VoicePipeline(QObject):
         return min(QUICK_END, normal) if finished else max(SLOW_END, normal)
 
     def _transcribe(self, audio: np.ndarray) -> str:
+        if self.composing:
+            return self._heard(audio, self.engine.dictation_hint)  # your own words: no hints about commands
+        return self._or_the_name(audio, self._heard(audio, self.engine.speech_prompt))
+
+    def _heard(self, audio: np.ndarray, hints: Callable[[], str]) -> str:
         prompt = None
         try:
-            prompt = self.engine.speech_prompt()
+            prompt = hints() or None
         except Exception as e:  # a missing hint must never stop speech recognition
             log.warning("No speech hints: %s", e)
-        return self._or_the_name(audio, self.c.stt.transcribe(audio, prompt=prompt))
+        return self.c.stt.transcribe(audio, prompt=prompt, names=self.engine.people)
 
     def _or_the_name(self, audio: np.ndarray, text: str) -> str:
         """The text, unless it means nothing and the sound was you saying "Anubhav"."""
@@ -831,7 +871,7 @@ class VoicePipeline(QObject):
 
     def _listen(self, dictation: bool = False, seed: Optional[np.ndarray] = None,
                 seed_quiet: float = 0.0, wait: Optional[float] = None, known: Optional[str] = None,
-                clean: Callable[[str], str] = str, first: str = "") -> Optional[np.ndarray]:
+                clean: Callable[[str], str] = str, first: str = "", composing: bool = False) -> Optional[np.ndarray]:
         """Record until the user stops talking. Returns None if nothing was said.
 
         `wait` is set between requests in a conversation: how long to wait for speech.
@@ -850,6 +890,9 @@ class VoicePipeline(QObject):
             # Longer pauses and sentences are normal when thinking out loud.
             silence_needed, max_secs = max(silence_needed, 1.5), max(max_secs, 30.0)
             self._state(LISTENING, "Dictating… say stop dictation to finish.")
+        elif composing:
+            max_secs = max(max_secs, 30.0)
+            self._state(LISTENING, WRITING)
         elif wait is not None:
             self._state(LISTENING, IN_CONVERSATION)
         else:
@@ -870,7 +913,7 @@ class VoicePipeline(QObject):
         stale = False  # there was sound, maybe you, after recognition started
         levels: list[float] = []
         # Lyrics say "pause" and "next" too, so with music on only what follows "Hey Emerus" may start early.
-        may_start = not dictation and not self.engine.has_pending and (seed is not None or wait is None or self._asked or not self._music_on())
+        may_start = not dictation and not composing and not self.engine.has_pending and (seed is not None or wait is None or self._asked or not self._music_on())
         look: Optional[_Guess] = None  # a first look while you're still talking
         ready = (self._may_start(first), first) if first and may_start else (None, "")
         judged = None  # the last guess that was checked for a command
@@ -880,7 +923,7 @@ class VoicePipeline(QObject):
         while not self._stop.is_set():
             if self.paused or (dictation and not self.dictating):
                 return None
-            if self._dismissed.is_set() and not dictation:
+            if self._dismissed.is_set() and not dictation and not composing:
                 return None
             if wait is not None and not started and (not self._cmds.empty() or self._ptt.is_set()):
                 return None
@@ -981,13 +1024,14 @@ class VoicePipeline(QObject):
             return
         if audio is None:
             if self.engine.has_pending:
+                quietly = self.engine._pending.missing == "site_query"  # you only wanted the page open
                 self.engine.cancel_pending()
-                if not self._dismissed.is_set():
+                if not self._dismissed.is_set() and not quietly:
                     self.replied.emit("I didn't hear an answer, so I didn't do anything.")
             self._idle_state()
             return
         self._state(PROCESSING, "Transcribing…")
-        text = self.c.stt.transcribe(audio) if dictation else self._text_of(audio)
+        text = self._heard(audio, self.engine.dictation_hint) if dictation else self._text_of(audio)
         del audio  # discard the recording
         if not text and dictation:
             return
@@ -999,7 +1043,10 @@ class VoicePipeline(QObject):
             return
         self._process_text(text, spoken=True)
 
-    def _process_text(self, text: str, spoken: bool) -> None:
+    def _process_text(self, text: str, spoken: bool, aside: bool = False) -> None:
+        if self.composing and not aside and not self.engine.has_pending:
+            self._compose_text(text, spoken)
+            return
         if self.dictating:
             self.heard.emit(text)
             before = self.dictation.last_saved
@@ -1052,6 +1099,8 @@ class VoicePipeline(QObject):
             self.pause()
         elif after == "dictation":
             self._begin_dictation()
+        elif after in ("copy", "gmail"):
+            self._compose_after(after)
         elif after == "teach":
             self._cmds.put(("teach", None))
         else:

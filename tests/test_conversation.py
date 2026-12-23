@@ -44,7 +44,7 @@ class STT:
     def __init__(self):
         self.texts = []
 
-    def transcribe(self, audio, prompt=None):
+    def transcribe(self, audio, prompt=None, names=None):
         return self.texts.pop(0)
 
 
@@ -278,3 +278,52 @@ def test_times_never_get_in_the_way(p, tmp_path):
     p.times.file = tmp_path / "missing" / "t.json"
     p._process_text("what time is it", spoken=True)
     assert p.replies
+
+
+# ---- no wake word while the popup shows
+def test_listens_as_long_as_the_popup_shows(p):
+    p.set_showing(True)  # opened from the tray or with the shortcut: no "Hey Emerus" before
+    p._tick()
+    say(p, "What time is it?")
+    p._tick()
+    assert p.replies[0].startswith("It's")
+    for _ in range(30):  # far longer than the quiet time, because the mouse is on it
+        p._tick()
+    assert p.in_conversation and p.ended == []
+    say(p, "Remind me to stretch in 20 minutes")
+    p._tick()
+    assert len(p.engine.db.pending_reminders()) == 1
+
+
+def test_hiding_the_popup_needs_the_wake_word_again(p):
+    p.set_showing(True)
+    p._tick()
+    p.set_showing(False)
+    p._talk_until = min(p._talk_until, p.clock[0])  # what end_conversation() does
+    p._tick()
+    assert not p.in_conversation and p.ended
+
+
+def test_the_popup_can_still_hide(p):
+    p.set_showing(True)
+    p._tick()
+    p.clock[0] += 10
+    assert not p.expects_you  # or it would wait for you and you for it
+
+
+def test_a_showing_popup_does_not_open_a_muted_microphone(p):
+    p.wake_ok = False  # listening for the wake word is turned off
+    p.set_showing(True)
+    assert not p.in_conversation
+    p.wake_ok = True
+    p._paused.set()
+    assert not p.in_conversation
+
+
+def test_an_unclear_command_is_asked_about(p):
+    p._keep_talking()
+    say(p, "Walk in.")
+    p.c.stt.texts.append("no")
+    p.mic.frames_left += [QUIET] * 5 + loud(10) + [QUIET] * 14
+    p._tick()
+    assert p.replies[0].startswith("Did you mean")

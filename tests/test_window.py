@@ -23,7 +23,7 @@ def win(tmp_path):
     said = []
     db = Database(tmp_path / "x.db")
     hooks = {n: (lambda *_a, n=n: said.append((n, *_a))) for n in Hooks.__dataclass_fields__}
-    hooks.update(plugins=None, search=None, handoff=None, calendar=None)
+    hooks.update(plugins=None, search=None, handoff=None, calendar=None, mailer=None)
     w = MainWindow(Settings(db), db, Hooks(**hooks))
     w.said = said
     yield w
@@ -127,7 +127,7 @@ def test_building_it_shows_no_stray_windows(tmp_path):
     watch, db = Watch(), Database(tmp_path / "y.db")
     app.installEventFilter(watch)
     hooks = {n: (lambda *_a: None) for n in Hooks.__dataclass_fields__}
-    hooks.update(plugins=None, search=None, handoff=None, calendar=None)
+    hooks.update(plugins=None, search=None, handoff=None, calendar=None, mailer=None)
     w = MainWindow(Settings(db), db, Hooks(**hooks))
     app.removeEventFilter(watch)
     w._refresh_timer.stop()

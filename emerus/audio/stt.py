@@ -32,6 +32,10 @@ _PLAY = re.compile(r"^(?P<before>(?:.*\b)?(?:play|put on|listen to|listening to|
                    r"(?P<after>(?:\s+(?:songs?|music))?(?:\s+on\s+spotify)?(?:\s+please)?[\s.!?]*)$", re.I)
 _STUCK = re.compile(r"^(?P<before>play)(?!(?:ing|ed|er|ers|s|list|lists|back|ground|offs?|time|mate|room|store|station)\b)(?P<words>[a-z][^.!?]*[a-z])(?P<after>[\s.!?]*)$", re.I)
 _PLAIN = re.compile(r"^(?:it|that|this|music|songs?|something.*|anything.*|(?:the\s+|my\s+|a\s+)?(?:next|music|song|playlist|track|radio|another).*|.*\b(?:songs|music|playlist|beats|mix|vibes|radio|album|soundtrack|podcast|lyrics))$", re.I)
+_LOOP = re.compile(r"\b([\w' ]{3,}),(?: \1,){2,}")
+# Songs and apps can sound like people: "play Kesariya", "open Zerodha".
+_NOT_PEOPLE = re.compile(r"^\W*(?:(?:hey\W+)?emerus\W+)?(?:(?:please|can you|could you)\s+)?(?:play|put on|listen to|shuffle|open|launch|close|quit)\b", re.I)
+_ADDRESS = re.compile(r"@|\bg-?mail\b|\bdot\b|\.com\b", re.I)  # an email address is spelled the way you say it
 _NOISE = re.compile(r"\[(?:BLANK_AUDIO|MUSIC|NOISE|SOUND|INAUDIBLE)[^\]]*\]|\((?:[^)]*)\)", re.I)
 
 
@@ -109,8 +113,9 @@ class SpeechToText:
     def ready(self) -> bool:
         return self._model is not None
 
-    def transcribe(self, audio: np.ndarray, prompt: Optional[str] = None) -> str:
-        """`prompt` nudges spelling of unusual words (e.g. "Emerus"); it isn't stored."""
+    def transcribe(self, audio: np.ndarray, prompt: Optional[str] = None, names=None) -> str:
+        """`prompt` nudges spelling of unusual words (e.g. "Emerus"); it isn't stored.
+        `names` (assistant.people.People) also gets people's names right."""
         if self._model is None:
             raise RuntimeError("Speech model not loaded")
         if audio.dtype != np.float32:
@@ -136,7 +141,25 @@ class SpeechToText:
             self.took = time.perf_counter() - began
             text = _NOISE.sub(" ", " ".join(s.text for s in segments))
             text = once(re.sub(r"\s+", " ", text).strip())
+            if names is not None and not _NOT_PEOPLE.match(text) and not _ADDRESS.search(text):
+                return self._right_people(text, names, seconds < LONG)
             return self._right_artist(text) if seconds < LONG else text
+
+    def _right_people(self, text: str, people, again: bool) -> str:
+        """"Call Wickram Agraval." -> "Call Vikram Agarwal.", if that's what the recording sounds like."""
+        if people.asked and _LOOP.search(text):
+            return ""  # "Aarav Sharma, Aarav Sharma, ...": it didn't hear a name, only the hint
+        if self._names is not None and again:
+            try:
+                start, maybe = people.maybe(text, self._names.familiar)
+                rest = self._names.again(text[:start], maybe) if maybe else None
+                if rest:
+                    text = text[:start] + people.merge(text[start:], rest, self._names.familiar)
+                text = people.respell(text, self._names.familiar)
+            except Exception as e:
+                log.warning("Second listen for names failed: %s", e)
+                self._names = None
+        return people.yours(text)
 
     def _right_artist(self, text: str) -> str:
         """"Play warehouse." -> "Play The Weeknd.", if that's what the recording sounds like."""

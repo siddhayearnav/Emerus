@@ -38,7 +38,7 @@ class FakeSTT:
         self.texts = list(texts)
         self.model_path = "x"
 
-    def transcribe(self, audio, prompt=None):
+    def transcribe(self, audio, prompt=None, names=None):
         assert audio.dtype == np.int16 and len(audio) > 0
         return self.texts.pop(0)
 

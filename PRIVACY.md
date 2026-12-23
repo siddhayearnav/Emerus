@@ -41,7 +41,9 @@ Microphone ──> [RAM] wake word check (openWakeWord, on your PC)
 | Deadlines (optional feature) | Only if you turn the deadline tracker on and add some. Title, due time, and which alerts were sent | same file |
 | Settings | Yes, including which optional features and desktop widgets are on, widget positions, and the date of the last daily brief | same file |
 | Calendar link (optional) | Only if you link one. Its secret address, encrypted by Windows. Your events are never written to disk | same file |
-| Approved apps (optional app launcher) | Only if you add some. Name and file path of each program you picked | same file |
+| Gmail link (optional) | Only if you link one. Your address, and the app password encrypted by Windows | same file |
+| Names for emails and chats (optional) | A name with its address or chat, once you've sent something that way. Delete them under Features. The emails and messages themselves are never written to disk | same file |
+| Approved apps (optional app launcher) | Only if you add some. Name and file path (or Start menu id) of each program you picked | same file |
 | Do not disturb (optional) | Whether it's on and its end time, so it survives a restart | same file |
 | Lock-in (optional) | Whether it's on and until when, your blocked-site list, quick-access sites, bar position, and your previous Windows proxy setting while blocking is active | same file |
 | Dictation folders (optional) | The list of folders voice saving may write into | same file |
@@ -51,6 +53,8 @@ Microphone ──> [RAM] wake word check (openWakeWord, on your PC)
 | Focus sessions (optional Pomodoro) | Start time, end time and length of each finished pomodoro round and of lock-ins you started. No window titles, apps or sites. Removed after 120 days, or with "Delete focus history" | `emerus.db` |
 | Pomodoro state | The current round and when it ends, so a timer survives a restart | `emerus.db` (settings) |
 | Use other apps (optional) | The apps you said yes to, and the details you typed in for forms (such as name and email). What Emerus reads in an app is kept in memory for that request; numbered buttons for 2 minutes | `emerus.db` (settings) |
+| Words it misheard | Only when you correct Emerus ("No, I said lock in") or answer yes to "Did you mean …?". It keeps those few misheard words and the command they stood for, at most 40, never for deleting, closing or anything with words of your own. Say "forget what you learned" to erase them | `emerus.db` (settings) |
+| Names to spell your way (optional) | The names you typed in Settings, so Emerus spells them your way. Only used on this PC | `emerus.db` (settings) |
 | Your own phrases (optional) | The words you typed on the Commands page | `emerus.db` (settings) |
 | Routines (optional) | Their names, steps, schedule and the date each last ran | `emerus.db` (settings) |
 | File search index (optional) | For each file in your search folders: path, name, size, modified time, and up to the first 100,000 characters of text from documents (.txt, .md, .csv, .rtf, .docx, .pptx, .xlsx, .odt, and .pdf if `pypdf` is installed). It's a copy of text that's already in your files. Deleted when you turn file search off or press "Delete search index" | `%USERPROFILE%\.emerus\search_index.db` |
@@ -67,8 +71,8 @@ The reminders database is ordinary local data. It is **not encrypted**. Anyone o
 
 ## Network
 
-- **Off by default.** The only thing that turns it on is linking your calendar, which you do yourself (see "Calendar" below). At startup Emerus installs a guard in its own process that refuses any outbound connection or DNS lookup except to this computer (loopback). Blocked attempts are logged as warnings.
-- Without a linked calendar, the only connection Emerus makes is to Ollama at `127.0.0.1:11434`. The code refuses any non-loopback Ollama address.
+- **Off by default.** Only two things turn it on, and you do both yourself: linking your calendar and linking your Gmail (see below). At startup Emerus installs a guard in its own process that refuses any outbound connection or DNS lookup except to this computer (loopback). Blocked attempts are logged as warnings.
+- Without a linked calendar or Gmail, the only connection Emerus makes is to Ollama at `127.0.0.1:11434`. The code refuses any non-loopback Ollama address.
 - Emerus refuses Ollama **cloud** models (names containing `cloud`, or models Ollama reports as remote), because those send prompts to ollama.com.
 - Setup sets (with your OK) `OLLAMA_NO_CLOUD=1`, which turns off Ollama's cloud features.
 - **Downloads happen only in `scripts\setup.ps1`**, which you run yourself. It shows each URL and asks first: Python packages from pypi.org, the speech model and the Piper voices from huggingface.co, the Kokoro voice and wake word model from github.com. Those are plain file downloads; nothing about you is uploaded.
@@ -105,7 +109,7 @@ Emerus keeps how long your last 40 requests took in `response_times.json` in its
 
 ### After "Hey Emerus"
 
-For 7 seconds (you can change this) after your last request, Emerus listens without the wake phrase, and the popup stays visible. If a sound goes on for more than a few seconds (music, a fan), the popup may hide before that one recording ends, at most 12 seconds after the sound began. Speech in that window is turned into text on your PC to see if it's a request. If it isn't, the text is dropped straight away and never shown or saved. Closing the popup ends it immediately.
+While the popup is visible, however you opened it, Emerus listens without the wake phrase. It hides 7 seconds (you can change this) after your last request. If a sound goes on for more than a few seconds (music, a fan), the popup may hide before that one recording ends, at most 12 seconds after the sound began. Speech in that window is turned into text on your PC to see if it's a request. If it isn't, the text is dropped straight away and never shown or saved. Closing the popup ends it immediately.
 
 ### Closing apps
 
@@ -113,7 +117,7 @@ When you say "close" and an app's name, Emerus lists the windows open at that mo
 
 ### Calendar (off until you link one)
 
-The only part of Emerus that goes online. Linking asks for your OK first and names the host.
+Goes online once it's linked. Linking asks for your OK first and names the host.
 
 - **Where it connects:** `calendar.google.com` only, over HTTPS. Redirects to anywhere else are refused. The network guard lets through that host and the addresses it was looked up as, and nothing more.
 - **What it sends:** only your calendar's secret address, to download the calendar. No password. Your voice and everything you say stay on your PC. That address can only read, so Emerus can't change your calendar.
@@ -122,9 +126,23 @@ The only part of Emerus that goes online. Linking asks for your OK first and nam
 - **Anyone with the secret address can read that calendar.** If it gets out, press Reset next to it in Google Calendar.
 - **Turning it off:** the Calendar switch closes the connection. "Unlink" also deletes the saved address.
 
+### Email (off until you link your Gmail)
+
+- **Where it connects:** `smtp.gmail.com` only, encrypted. The network guard lets that host through while the link is tested and while an email is being sent, and closes it again right after.
+- **What it sends:** the email you said yes to, with its addresses, plus your address and app password to sign in. Your voice stays on your PC.
+- **What it can do:** Emerus only has code for sending. The app password itself could also open your inbox in other programs, so treat it like a password. You can delete it in your Google account at any time, and that cuts Emerus off.
+- **Nothing is sent without your yes** to that one email, and Emerus never tries again by itself. If the connection breaks halfway it says so, because Gmail may already have the email.
+- **Without a link** Emerus opens Gmail in your browser with the email filled in. The text is then part of a web address, so it can show up in your browser's history.
+
+### WhatsApp and websites
+
+- Emerus types into the WhatsApp app on your PC and presses Send after your yes. **WhatsApp then sends the message**, the same as if you had typed it. Emerus itself stays offline.
+- To find a chat it types the name into WhatsApp's search. It looks at chat names, the message box and the name of the open chat. It doesn't read or keep messages. Opening a chat can mark its messages as read.
+- "Open YouTube" and similar hand a fixed address to your browser, with your search words if you gave any. The site gets those words.
+
 ### Online integrations
 
-The calendar follows these rules, and anything added later must too:
+The calendar and email follow these rules, and anything added later must too:
 
 1. Be off until you turn it on in Settings.
 2. Show, before you approve it, exactly what it sends and to which host (for example: "song search text is sent to api.example.com").
@@ -147,7 +165,8 @@ There is no code path that runs shell commands, scripts, or model-generated code
 
 You asked for these, so they exist, but they go beyond "only reminders and music". Each is off until you turn it on.
 
-- **App launcher.** This can start programs, which the original design ruled out. Limits: only files you added yourself with the file picker (.exe, .lnk, .appref-ms; scripts like .bat or .ps1 are refused); the spoken name must match an entry on that list; nothing the model says can add to the list; Emerus never builds a command line or passes arguments. What you launch then runs with your normal permissions, like opening it from the Start menu. A shortcut can contain its own arguments, set in Windows; Emerus doesn't look inside it.
+- **App launcher.** This can start programs, which the original design ruled out. Limits: only programs you added yourself, with the file picker (.exe, .lnk, .appref-ms) or from the suggested list (Start menu apps, and desktop shortcuts to Epic or Steam games); scripts like .bat or .ps1 and other web links are refused; the spoken name must match an entry on that list; nothing the model says can add to the list; Emerus never builds a command line or passes arguments. What you launch then runs with your normal permissions, like opening it from the Start menu. A shortcut can contain its own arguments, set in Windows; Emerus doesn't look inside it.
+- **Most-used apps.** Only when you press "Find my most-used apps", Emerus reads the names, open counts and times of use that Windows already keeps for your account, the names in your Start menu, and the game shortcuts on your desktop. It shows the list and saves only the apps you add. It never leaves this PC.
 - **Use other apps.** This is the "unrelated computer actions" the original design ruled out. When you ask, Emerus reads the names and positions of buttons and boxes in the app in front, through the accessibility interface screen readers use, and clicks, types or scrolls there. It takes no pictures of the screen and sends nothing anywhere. Limits:
   - Only in apps you said yes to, one by one. Remove them in Features > Use other apps. A yes to a browser covers every website in it.
   - Never in games, command windows, the Run box, password managers or Windows' security screens. This goes by program name, so a game or terminal that isn't on the list (`emerus/control/safety.py`) is only protected by the first limit.

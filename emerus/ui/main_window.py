@@ -41,17 +41,19 @@ from PySide6.QtWidgets import (
 from emerus import netguard, paths
 from emerus.assistant.actions import ValidationError, clean_text
 from emerus.assistant import apps as applist
-from emerus.assistant import recurrence
+from emerus.assistant import people, recurrence
 from emerus.assistant.features import (
     ALERT_LABELS, dnd_active, dnd_status, initial_alerts_sent, lockin_active, lockin_status, parse_brief_time,
 )
 from emerus.storage.db import Database, now_local
 from emerus.storage.settings import Settings
+from emerus.ui.app_list import AppListMixin, app_detail
 from emerus.ui.calendar_card import CalendarMixin
 from emerus.ui.commands_page import CommandsMixin
 from emerus.ui.control_card import ControlCardMixin
 from emerus.ui.extras import REPEAT_CHOICES, ExtrasMixin
 from emerus.ui.hotkey import parse_hotkey
+from emerus.ui.mail_card import MailCardMixin
 from emerus.ui.icons import set_icon
 from emerus.ui.theme import (
     BORDER, CANVAS, OUTLINE_PRESETS, SECONDARY, STATE_COLORS, SURFACE, TEXT, apply_css, controls_css,
@@ -124,12 +126,13 @@ class Hooks:
     search: object = None  # emerus.assistant.filesearch.SearchIndex
     handoff: object = None  # emerus.handoff.HandoffServer
     calendar: object = None  # emerus.calendar.service.CalendarService
+    mailer: object = None  # emerus.compose.mailer.Mailer
     reindex: Callable[[bool], None] = lambda _force: None
     handoff_test: Callable[[], None] = lambda: None
     delete_search_index: Callable[[], None] = lambda: None
 
 
-class MainWindow(ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, QMainWindow):
+class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, MailCardMixin, QMainWindow):
     PAGES = ["Home", "Reminders", "Deadlines", "Focus", "Features", "Commands", "Settings", "Privacy"]
 
     def __init__(self, settings: Settings, db: Database, hooks: Hooks):
@@ -555,11 +558,13 @@ class MainWindow(ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, QM
         add_row(b, text("Time"), self.brief_time, self.brief_speak).setSpacing(16)
 
         self._feature_calendar()
+        self._feature_compose()
 
         b = self._feature("arrow", "App launcher", "Say “open Spotify” to open a program you added.",
                           "feature_app_launcher").body(
             "Emerus opens only the programs you add here, exactly as picked, with no extra arguments.")
         self.apps_list = self._sublist(b)
+        self._most_used_controls(b)
         self.app_name = QLineEdit()
         self.app_name.setPlaceholderText("Name you’ll say, e.g. Spotify")
         self.app_pick = button("Choose program…", self._add_app)
@@ -764,9 +769,10 @@ class MainWindow(ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, QM
         on = bool(self.s.get("feature_app_launcher"))
         clear_layout(self.apps_list)
         for a in applist.load(self.s.get("approved_apps")):
-            self.apps_list.addWidget(item_row(a.name, a.path, lambda n=a.name: self._remove_app(n)))
+            self.apps_list.addWidget(item_row(a.name, app_detail(a.path), lambda n=a.name: self._remove_app(n)))
         if not self.s.get("approved_apps"):
-            self._empty(self.apps_list, "No apps yet. Type a name, then choose the program or its shortcut.")
+            self._empty(self.apps_list, "No apps yet. Find the ones you use most, or type a name and choose the program.")
+        self.used_find.setEnabled(on and not self._finding_apps)
         self.app_name.setEnabled(on)
         self.app_pick.setEnabled(on)
 
@@ -826,7 +832,7 @@ class MainWindow(ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, QM
         c, cv = self._settings_card("Voice")
         self.cfg_wake = QComboBox()
         self.cfg_wake.setEditable(True)
-        for label, key in (("Hey Emerus / Yo Emerus", "hey_emerus"), ("Hey Jarvis", "hey_jarvis"),
+        for label, key in (("Hey Emerus / Emerus", "hey_emerus"), ("Hey Jarvis", "hey_jarvis"),
                            ("Alexa", "alexa"), ("Hey Mycroft", "hey_mycroft")):
             self.cfg_wake.addItem(label, key)
         cur = self.s.get("wake_word")
@@ -852,6 +858,11 @@ class MainWindow(ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, QM
         self.cfg_mic.activated.connect(lambda _i: self._save_voice(
             "input_device", self.cfg_mic.currentData(), self.note_mic))
         self.note_mic = setting_row(cv, "Microphone", "Input device for voice requests.", self.cfg_mic, width=FIELD_W)
+        self.cfg_names = QLineEdit(", ".join(people.clean(self.s.get("my_names"))))
+        self.cfg_names.setPlaceholderText("Asha Rao, Kabir")
+        self.cfg_names.setAccessibleName("Names to spell your way")
+        self.cfg_names.editingFinished.connect(self._save_names)
+        setting_row(cv, "Names to spell your way", "People you talk about, most used first, with commas between them.", self.cfg_names, width=FIELD_W)
         self.cfg_model = QLineEdit(self.s.get("ollama_model"))
         self.cfg_model.editingFinished.connect(self._save_model)
         self.note_model = setting_row(cv, "Ollama model", "Local model used for assistant replies.", self.cfg_model,
@@ -886,6 +897,11 @@ class MainWindow(ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, QM
         self.note_music = setting_row(cv, "Music folder", " ", button("Choose folder", self._pick_music, width=120))
         self._show_music()
         v.addWidget(c)
+
+    def _save_names(self) -> None:
+        names = people.clean(self.cfg_names.text().split(","))
+        self.s.set("my_names", names)
+        self.cfg_names.setText(", ".join(names))
 
     @staticmethod
     def _settings_card(title: str) -> tuple[QFrame, QVBoxLayout]:
@@ -1124,17 +1140,23 @@ class MainWindow(ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, QM
         self._refresh_feature_lists(now)
         self._refresh_extras(now)
         self._refresh_calendar()
+        self._refresh_mail()
         self._refresh_control()
         self._tick_timer(now)
 
         blocked = netguard.blocked_attempts()
         phone = bool(self.hooks.handoff is not None and getattr(self.hooks.handoff, "running", False))
         online = self._calendar_host()
-        self.side_net.setText("Online for your calendar only" if online else
+        mail = self._mail_online()
+        self.side_net.setText("Online for calendar and email" if online and mail else "Online to send email only" if mail else
+                              "Online for your calendar only" if online else
                               "Network off · Phone on Wi-Fi" if phone else "Network off · On this PC")
         self.net_label.setText(
-            (f"On for your calendar only: Emerus connects to {online} and nowhere else online. Turn it off under Features. "
+            (f"On for your calendar{' and to send emails you said yes to' if mail else ' only'}: Emerus connects to {online}"
+             f"{' and smtp.gmail.com' if mail else ''} and nowhere else online. Turn it off under Features. "
              if online else
+             "On only while an email you said yes to is sent: Emerus connects to smtp.gmail.com and nowhere else online. "
+             if mail else
              "Off: Emerus data stays on this PC. It only connects to programs on this PC (Ollama at 127.0.0.1). ")
             + (f"It has blocked {plural(len(blocked), 'outbound attempt')} this session." if blocked
                else "No other outbound connections have been attempted this session." if online

@@ -269,6 +269,8 @@ _RULES: list[tuple[str, Out]] = [
      lambda m: "focus stats " + (m["x"] or m["y"] or m["z"] or "")),
 
     # ---- lock-in
+    (r"(?:turn off|end|stop|remove|cancel|get rid of|take off|undo) (?:the |this |my )?lock|take (?:the |this |my )?lock off|lock off|"
+     r"(?:go |get |take me |switch )?back to normal(?: mode)?", "unlock"),
     (rf"(?:let|get|take|break|bring) me out(?: of)?(?: (?:this|here|it|{_LOCK}))?", "unlock"),
     (r"(?:study|work|deep work|grind) mode(?: on| please)?|(?:turn on|start|enter|switch to|go into|enable) (?:study|work|deep work|grind) mode", "lock in"),
     (r"(?:turn|switch)\s+(?:the\s+)?focus(?: mode)?\s+off|(?:end|stop|exit) (?:the |my )?focus(?: mode| time)?", "unlock"),
@@ -450,6 +452,57 @@ def reword(text: str, known_app: Callable[[str], bool] = lambda _n: False,
             new = out(m) if callable(out) else re.sub(r"\{(\w+)\}", lambda g: m[g.group(1)] or "", out)
             if new:
                 return re.sub(r"\s+", " ", new).strip()
+    return None
+
+
+# What it's called -> how rules.py starts and stops it. "" = there's nothing to stop.
+_NAMES: list[tuple[str, str, str]] = [(rf"\b(?:{n})\b", on, off) for n, on, off in (
+    (r"dictation(?: (?:pad|note ?pad))?|dictating|dictate|note ?pad for dictation", "start dictation", "stop dictation"),
+    (r"pomodoros?(?: timer)?", "start a pomodoro", "stop the pomodoro"),
+    (r"do not disturb|don'?t disturb|dnd", "turn on do not disturb", "turn off do not disturb"),
+    (r"lock(?:ed)?[ -]?in|focus mode", "lock in", "unlock"),
+    (r"(?:music |spotify )?island", "show the music island", "hide the music island"),
+    (r"focus (?:stats|statistics|report)", "show my focus stats", ""),
+    (r"screen ?shots?", "take a screenshot", ""),
+    (r"(?:daily |morning )?brief(?:ing)?", "daily brief", ""),
+    (r"calendar", "what's on my calendar", ""),
+    (r"deadlines", "show my deadlines", ""),
+    (r"reminders", "show my reminders", ""),
+    (r"routines", "list my routines", ""))]
+_OFF = {"off", "stop", "close", "end", "exit", "quit", "disable", "deactivate", "cancel", "hide", "out", "kill", "finish", "leave", "remove", "shut",
+        "delete", "clear", "erase"}
+_ON = set("open start launch show bring turn switch on enable activate put give get need want use run pull up take go into mode pad feature please the a an my "
+          "me i i'd like can could you now to for in of page window thing begin do make have see pop load fire set let us let's just would check "
+          "read tell list view look at grab again back".split())
+_MAKE = (r"(?:(?:please|can you|could you|just|i|i'd|we|need|want|would|like|to|put|set|make|create|add|new|give|get|send|save|keep|leave|write|throw|drop|stick|pop|"
+         r"start|schedule|place|note|have|turn|on|in|up|down|another|quick|one|me|us|a|an|the|my)\s+)*")
+_A_REMINDER = re.compile(rf"(?:(?P<w>(?:(?:today|tonight|tomorrow|on \w+day|next \w+day|at|in|by)\b).*?)[,\s]+)?{_MAKE}(?:reminder|remind)\s+(?:me\s+)?(?P<x>.+)", re.I)
+_AN_ALARM = re.compile(rf"{_MAKE}alarm\s+(?P<x>.+)", re.I)
+_A_DEADLINE = re.compile(rf"{_MAKE}(?P<x>.+?)\s+as\s+(?:a\s+|my\s+)?deadline\s+(?:for|on|by)\s+(?P<w>.+)", re.I)
+
+
+def by_name(text: str) -> Optional[str]:
+    """What you want, going by the feature's name when no known wording fits: "get me that dictation pad".
+
+    Every other word must be a plain "open"/"stop" kind of word, so talk about a feature
+    ("the dictation was hard today") isn't a command."""
+    t = re.sub(r"\s+", " ", text.strip(" .!?,"))
+    m = _A_REMINDER.fullmatch(t)
+    if m and (not m["w"] or WHEN_RE.search(m["w"])) and re.match(rf"(?:to|for|about|that|at|in|on|by|today|tonight|tomorrow|every)\b|{_W}", m["x"], re.I):
+        return re.sub(r"\s+", " ", f"{_remind(m)} {m['w'] or ''}").strip()
+    m = _AN_ALARM.fullmatch(t)
+    if m and WHEN_RE.match("at " + re.sub(r"^(?:for|at)\s+", "", m["x"])):  # not "my alarm didn't ring today"
+        return f"set an alarm for {re.sub(r'^(?:for|at)\s+', '', m['x'])}"
+    m = _A_DEADLINE.fullmatch(t)
+    if m and WHEN_RE.search("on " + m["w"]):
+        return f"add deadline {m['x']} on {m['w']}"
+    for name, on, off in _NAMES:
+        m = re.search(name, t, re.I)
+        if m:
+            rest = re.findall(r"[a-z']+|\d+", (t[:m.start()] + " " + t[m.end():]).lower())
+            if len(rest) > 7 or set(rest) - _ON - _OFF:
+                return None
+            return (off or None) if _OFF & set(rest) else on
     return None
 
 

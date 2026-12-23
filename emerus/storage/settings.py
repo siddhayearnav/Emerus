@@ -13,7 +13,7 @@ DEFAULTS: dict[str, Any] = {
     # Global shortcut that opens the popup (and starts listening if push_to_talk_on_hotkey).
     "hotkey": "Ctrl+Alt+Space",
     "hotkey_push_to_talk": False,
-    # Wake word: "hey_emerus" (Hey Emerus / Yo Emerus, uses the local speech model),
+    # Wake word: "hey_emerus" (Hey Emerus / Emerus, uses the local speech model),
     # one of the openWakeWord pretrained names, or a path to a custom .onnx model.
     "wake_word": "hey_emerus",
     "wake_word_enabled": True,
@@ -50,6 +50,13 @@ DEFAULTS: dict[str, Any] = {
     "feature_spotify": True,
     "approved_apps": [],  # [{"name": "Spotify", "path": "C:/.../Spotify.lnk"}]
     # Optional: click, type, scroll and read in the app in front, only in apps you said yes to.
+    "feature_compose": False,  # emails and messages by voice, see emerus/compose
+    "mail_address": "",
+    "mail_secret": "",  # your Gmail app password, encrypted by Windows
+    "mail_contacts": {},  # names you gave an address for: {"maya": "maya@example.com"}
+    "chat_names": {},  # what you call a chat -> its real name, e.g. {"whatsapp:mum": "Mum 2"}
+    "message_apps": [],  # apps you let Emerus type and press Send in
+    "compose_pause_seconds": 8,  # quiet after the text before Emerus asks whether to send
     "feature_control": False,
     "control_apps": [],  # [{"exe": "chrome", "name": "Google Chrome"}]
     "my_details": {},  # what "fill in this form" may use, e.g. {"email": "..."}; see control/forms.py
@@ -123,6 +130,10 @@ DEFAULTS: dict[str, Any] = {
     "conversation_seconds": 7,
     # Your own words for modes and commands, from the Commands page (see assistant/myphrases.py).
     "my_phrases": {},  # e.g. {"lockin_on": ["lock"]}
+    # How Emerus misheard you, learned when you correct it: {"walk in": "lock in"}.
+    "learned_words": {},
+    # People you talk about, spelled your way: ["Asha Rao"]. See assistant/people.py.
+    "my_names": [],
     "phrases_without_wake": False,  # may they also be said without "Hey Emerus"?
     "greet_on_wake": True,  # "Hey! How can I help?" when you say only the wake phrase
     "max_utterance_seconds": 12,

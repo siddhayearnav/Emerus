@@ -60,7 +60,7 @@ class STT:
     def check(self):
         return True, "ok"
 
-    def transcribe(self, audio, prompt=None):
+    def transcribe(self, audio, prompt=None, names=None):
         self.runs += 1
         frames = audio[:len(audio) // 1280 * 1280].reshape(-1, 1280).astype(float)
         spoken = float((np.sqrt((frames ** 2).mean(axis=1)) > 1500).sum()) * 0.08

@@ -3,7 +3,8 @@
 Every action has a fixed name and validated arguments. Requests from the
 speech parser or the language model are only *proposals*: application code
 checks them here before anything happens. There is no action that runs shell
-commands, scripts, code or browses the web, and none can be added by the model.
+commands, scripts or code, and none can be added by the model. Websites are opened
+in your own browser, from the fixed list in emerus/compose/sites.py.
 
 Optional features add a few narrow exceptions you switch on yourself: the file
 search can open a document it found inside your approved search folders (never
@@ -20,6 +21,9 @@ to close, like the X button; nothing is ever force-ended.
 The optional app control (emerus/control) can click, type, scroll and read in the
 app in front, only in apps you said yes to, and only from words you said: the
 language model can't propose any of the screen_ actions.
+
+Emails and messages (emerus/compose) are only sent after you say yes to that one, and
+only your own words can start one.
 """
 
 from __future__ import annotations
@@ -77,6 +81,11 @@ ALLOWED_ACTIONS: dict[str, set[str]] = {
     "screen_marks": {"off"},
     "screen_fill": set(),
     "screen_switch": {"name"},
+    "open_site": {"site", "browser"},  # only the fixed addresses in compose/sites.py
+    "site_search": {"site", "query", "browser"},
+    "compose_mail": {"said"},  # starts a draft. Sending needs your yes, see compose/session.py
+    "compose_message": {"app", "who", "text", "show"},
+    "compose_resume": set(),
     "dnd_on": {"minutes", "until"},  # until: "6 pm"
     "dnd_off": set(),
     "lockin_on": {"minutes", "until"},
@@ -97,6 +106,8 @@ SCREEN_KEYS = {"enter", "escape", "tab", "space", "backspace", "delete", "up", "
                "copy", "paste", "cut", "undo", "redo", "save", "new tab", "close tab", "reopen tab", "next tab", "previous tab", "refresh",
                "back", "forward", "zoom in", "zoom out"}
 MAX_TYPED_CHARS = 1000
+MAX_SAID_CHARS = 2000
+OWN_WORDS = {"compose_mail", "compose_message", "compose_resume", "open_site", "site_search"}
 MAX_REMINDER_CHARS = 200
 MAX_QUERY_CHARS = 100
 MAX_REPLY_CHARS = 300
@@ -170,6 +181,8 @@ def validate(intent: Intent) -> Intent:
         raise ValidationError("arguments must be an object")
     if intent.action.startswith("screen_") and intent.source != "rules":
         raise ValidationError("only your own words can use other apps")
+    if intent.action in OWN_WORDS and intent.source != "rules":
+        raise ValidationError("only your own words can do that")
     allowed = ALLOWED_ACTIONS[intent.action]
     args: dict[str, Any] = {}
     for k, v in intent.args.items():
@@ -277,6 +290,16 @@ def validate(intent: Intent) -> Intent:
             args["name"] = clean_text(args["name"], 80)
     elif a.startswith("screen_"):
         args = _screen_args(a, args)
+    elif a in OWN_WORDS:
+        from emerus.compose import sites, talk
+
+        for key, most in (("said", MAX_SAID_CHARS), ("text", MAX_SAID_CHARS), ("query", MAX_QUERY_CHARS), ("who", 60), ("browser", 40)):
+            if key in args:
+                args[key] = clean_text(args[key], most)
+        if a in ("open_site", "site_search") and args.get("site") not in (sites.SITES if a == "open_site" else sites.SEARCH):
+            raise ValidationError("that website isn't on the list")
+        if a == "compose_message" and args.get("app") not in talk.APPS:
+            raise ValidationError("that isn't an app for messages")
     elif a in ("dnd_on", "lockin_on"):
         if "minutes" in args:
             try:

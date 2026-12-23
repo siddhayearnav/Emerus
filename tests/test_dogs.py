@@ -71,7 +71,7 @@ def test_the_name_needs_no_wake_phrase(alone, heard, again, wakes):
     class STT:
         ready = True
 
-        def transcribe(self, audio, prompt=None):
+        def transcribe(self, audio, prompt=None, names=None):
             return again if prompt == dogs.PROMPT else heard
 
     w = WakePhrase(STT(), mine=MyPhrases(), alone=lambda: alone)

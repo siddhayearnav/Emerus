@@ -47,6 +47,7 @@ LOOK_EVERY = 0.15  # seconds between looks at Spotify's window
 START_TIME = 25.0  # seconds Spotify may take to start and show its buttons
 SEARCH_AGAIN = 2.0  # seconds without results before the search is opened once more: a Spotify that is still starting forgets it
 GIVE_UP = 5.0  # seconds without the right button, once there are buttons, before quick search is tried
+OUT_OF_SIGHT = 1.5  # seconds a running Spotify may stay hidden before it's asked to show itself in another way
 REACT = 2.5  # seconds Spotify gets to start the music before play is pressed again
 
 
@@ -335,16 +336,17 @@ class Spotify:
         win = self._visible()
         if win is None:
             running = self.d.spotify_window() is not None
-            if not self.open():
+            # A running Spotify comes up for a link. A closed one started by a link may stay out of sight, so that
+            # one is started like any app. Either can be missed, and then the other way is tried.
+            first, second = (self.open, self._start) if running else (self._start, self.open)
+            self._how = "opened with a link" if running else "started like an app"
+            if not first() and not second():
                 return MISSING
-            win = self._wait(self._visible, 3.0 if running else 8.0)
-            if win is None:  # Spotify can miss a link, most of all while it's starting or closing. Ask in the other way.
+            win = self._shows_up(1.5 if running else 8.0)
+            if win is None:
                 self._how = "opened the second way, because the first did nothing"
                 self._mark("asked again")
-                try:
-                    self.d.open_app()
-                except OSError as e:
-                    log.info("Couldn't start Spotify directly: %s", e)
+                second()
                 win = self._wait(self._visible, 3.0 if running else START_TIME - 8.0)
             if win is None and (win := self.d.spotify_window()):  # there, but still hidden in the tray
                 self.d.focus(win[0])
@@ -359,6 +361,28 @@ class Spotify:
                 return SHOWN
             win = self._visible() or win
         return BEHIND
+
+    def _shows_up(self, seconds: float) -> Optional[tuple[int, str, bool]]:
+        """Wait for Spotify's window, but not for long once it's running out of sight."""
+        hidden = None  # since when
+
+        def look():
+            nonlocal hidden
+            win = self.d.spotify_window()
+            if win and not win[2]:
+                hidden = self._clock() if hidden is None else hidden
+            return win if win and win[2] or hidden is not None and self._clock() - hidden >= OUT_OF_SIGHT else None
+
+        win = self._wait(look, seconds)
+        return win if win and win[2] else None
+
+    def _start(self) -> bool:
+        try:
+            self.d.open_app()
+            return True
+        except OSError as e:
+            log.info("Couldn't start Spotify directly: %s", e)
+            return False
 
     def open(self) -> bool:
         try:
@@ -413,6 +437,7 @@ class Spotify:
         start = self._clock()
         shown = seen = None  # since when Spotify's window has been there, and since when it has had play buttons
         again = False
+        failed = 0  # looks in a row at a page that says it couldn't load
         while True:
             now = self._clock()
             win = self._visible()
@@ -446,7 +471,8 @@ class Spotify:
                 over = now - shown >= (3 if was_open else 10)
             else:
                 over = now - start >= START_TIME
-            if over:
+            failed = failed + 1 if any(n.strip().lower() == "reload page" for n in getattr(self.d, "button_names", [])) else 0
+            if over or win and failed >= 3:  # no results will come on that page, but quick search still works
                 return None
             if not again and seen is not None and now - seen >= SEARCH_AGAIN:
                 again = True

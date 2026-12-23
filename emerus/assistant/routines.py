@@ -27,7 +27,7 @@ from emerus.assistant import recurrence, rules
 MAX_ROUTINES = 20
 MAX_STEPS = 10
 NOT_IN_ROUTINES = {"sort_files", "move_files", "files_back", "delete_reminder", "delete_deadline", "run_routine", "list_routines", "start_dictation",
-                   "followup_move", "followup_cancel", "unknown", "chat", "choose"}
+                   "compose_mail", "compose_message", "compose_resume", "followup_move", "followup_cancel", "unknown", "chat", "choose"}
 TRIGGER = re.compile(
     r"^(?:(?:start|run|begin|do|activate|launch|trigger|kick off|time for|let'?s do|switch to|go into|enter)\s+)?"
     r"(?:my\s+|the\s+)?(?P<name>.+?)(?:\s+routine)?(?:\s+(?:now|time))?$",

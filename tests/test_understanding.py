@@ -34,10 +34,10 @@ HELD_OUT = {
     "pause_listening": ["turn the microphone off", "stop listening to me"],
 }
 NOT_FOR_EMERUS = [
-    "what's the weather like tomorrow", "who won the world cup", "how far is the moon", "text my brother i'm outside",
+    "what's the weather like tomorrow", "who won the world cup", "how far is the moon",
     "order some food", "is it going to rain", "what's the square root of nine", "i think he already left",
     "she told me about it yesterday", "delete everything on my computer", "shut down my laptop", "can dogs eat chocolate",
-    "i'll be there in ten minutes", "that was a good movie", "what's your favourite colour", "email my teacher",
+    "i'll be there in ten minutes", "that was a good movie", "what's your favourite colour",
     "how do you make pancakes", "we should go out tonight", "translate this into french", "turn the lights off",
 ]
 

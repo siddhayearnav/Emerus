@@ -36,6 +36,8 @@ FLOOR = -8.5  # a name that fits worse than this isn't what was said, whatever e
 CONTEXT = "Artists: Drake, Arijit Singh, Billie Eilish, AP Dhillon, Coldplay, Karan Aujla, SZA, Pritam."
 MAX_LOOKS = 60  # stop searching after this many steps...
 MAX_TIME = 0.25  # ...or seconds, so an answer never takes long, even on a busy computer
+MAX_AGAIN = 0.6  # seconds for listening to the rest of a sentence again...
+MAX_WORDS = 80  # ...and pieces of words
 ENDS = (".", ",", "!", "?", " on", " in", " and", " please", " for", " by")
 
 
@@ -73,7 +75,7 @@ class NameCheck:
         for name, result, args in (
             ("whisper_n_vocab", ctypes.c_int, []), ("whisper_token_sot", ctypes.c_int, []), ("whisper_token_eot", ctypes.c_int, []),
             ("whisper_token_not", ctypes.c_int, []), ("whisper_token_prev", ctypes.c_int, []), ("whisper_get_logits", ctypes.POINTER(ctypes.c_float), []),
-            ("whisper_tokenize", ctypes.c_int, [ctypes.c_char_p, ints, ctypes.c_int]),
+            ("whisper_tokenize", ctypes.c_int, [ctypes.c_char_p, ints, ctypes.c_int]), ("whisper_token_to_str", ctypes.c_char_p, [ctypes.c_int]),
             ("whisper_decode", ctypes.c_int, [ints, ctypes.c_int, ctypes.c_int, ctypes.c_int]),
         ):
             fn = getattr(lib, name)
@@ -88,11 +90,35 @@ class NameCheck:
         self._ends = [self._eot, *(t[0] for t in map(self.tokens, ENDS) if len(t) == 1)]
         self._tree: dict = {}
         self._names: tuple = ()
+        self._whole: dict[str, bool] = {}
 
     def tokens(self, text: str) -> list[int]:
         buf = (ctypes.c_int * 256)()
         n = self._lib.whisper_tokenize(self._ctx, text.encode("utf-8"), buf, 256)
         return list(buf[:max(n, 0)])
+
+    def familiar(self, word: str) -> bool:
+        """Does the speech model know this word as a whole? Rare names it has to piece together."""
+        if word not in self._whole:
+            self._whole[word] = len(self.tokens(" " + word)) == 1
+        return self._whole[word]
+
+    def again(self, before: str, names: Iterable[str]) -> Optional[str]:
+        """What the last recording says after `before`, now that these names may come up. None if it takes too long."""
+        end = time.perf_counter() + MAX_AGAIN
+        path = [self._start[0], *self.tokens(f" Hello, this is {', '.join(names)}."), *self._start[-2:]]
+        path += self.tokens(" " + before.strip()) if before.strip() else []
+        lp, said = self._logprobs(path, 0), b""
+        for _ in range(MAX_WORDS):
+            t = int(lp[:self._eot + 1].argmax())
+            if t == self._eot:
+                return said.decode("utf-8", "replace").strip()
+            if time.perf_counter() > end:
+                break
+            said += self._lib.whisper_token_to_str(self._ctx, t)
+            path.append(t)
+            lp = self._logprobs(path, len(path) - 1)
+        return None
 
     def set_names(self, names: Iterable[tuple[str, str]]) -> None:
         """(how it may be written, the name it stands for)."""

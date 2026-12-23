@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[!!] Microphone: {e}")
         return 0
 
-    from PySide6.QtCore import QTimer
+    from PySide6.QtCore import QEvent, QObject, QTimer
     from PySide6.QtNetwork import QLocalServer, QLocalSocket
     from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
@@ -185,13 +185,21 @@ def main(argv: list[str] | None = None) -> int:
 
     calendar = CalendarService(settings.get, settings.set)  # stays offline until you link one
 
+    from emerus.compose.mailer import Mailer
+    from emerus.compose.session import Composer
+    from emerus.compose.whatsapp import WhatsApp
+
+    mailer = Mailer(settings.get, settings.set)  # stays offline until you link Gmail, and between emails
+    message_apps = {"whatsapp": WhatsApp()} if sys.platform == "win32" else {}
+    composer = Composer(mailer, settings.get, settings.set, chats=message_apps.get)
+
     engine = Engine(db, music=music, llm=llm, setting=settings.get, set_setting=settings.set,
                     plugins=plugins, search=search_index,
                     understanding=Understanding(user_file=paths.data_dir() / "my_commands.json", mine=mine),
                     spotify=Spotify(note=paths.data_dir() / "last_song_request.json"), closer=AppCloser(),
                     files=FileSorter(paths.data_dir() / "last_file_move.json"),
                     calendar=calendar,
-                    control=Control())
+                    control=Control(), composer=composer)
     stt.artists = engine.understanding.artists  # names to listen for after "play"
     if llm_error:
         engine.llm_status = llm_error
@@ -267,9 +275,11 @@ def main(argv: list[str] | None = None) -> int:
 
     def on_reply(text):
         popup.show_reply(text)
-        if not popup.isVisible():
+        if not popup.isVisible() and not compose_card.isVisible():  # that card shows it already
             tray.showMessage(APP_NAME, text, logo, 5000)
 
+    # A question stays on screen until it's answered, also one about an email or message ("Should I send it?").
+    popup.waiting = lambda: engine.has_pending or bool(engine.composer and engine.composer.asking)
     pipeline.state_changed.connect(on_state)
     pipeline.mic_active.connect(on_mic)
     pipeline.heard.connect(popup.show_heard)
@@ -320,6 +330,13 @@ def main(argv: list[str] | None = None) -> int:
     pipeline.dictation_prompt.connect(pad.show_prompt)
     pipeline.state_changed.connect(pad.set_state)
 
+    # ---- the email or message you're dictating (optional feature)
+    from emerus.ui.compose_card import ComposeCard
+
+    compose_card = ComposeCard(pipeline.compose)
+    pipeline.compose_changed.connect(compose_card.show_draft)
+    pipeline.compose_copy.connect(app.clipboard().setText)
+
     # ---- floating music island (shows only while music is playing or paused, here or in Spotify)
     from emerus.music.now_playing import IslandPlayer, SpotifyNow
     from emerus.ui.music_island import MusicIsland
@@ -364,6 +381,8 @@ def main(argv: list[str] | None = None) -> int:
 
     def lockin_ui_off():
         blocker.stop()
+        if intro.isVisible():  # unlocked before the animation was over
+            intro.finish()
         bar.hide()
         refresh_tray()
         window.refresh()
@@ -460,6 +479,7 @@ def main(argv: list[str] | None = None) -> int:
         search=search_index,
         handoff=handoff,
         calendar=calendar,
+        mailer=mailer,
         reindex=reindex,
         handoff_test=handoff_test,
         delete_search_index=delete_search_index,
@@ -471,7 +491,7 @@ def main(argv: list[str] | None = None) -> int:
 
     def apply_outline(color):
         ui_theme.set_outline(color)
-        for w in [popup, window, pad, island, bar] + list(widgets.windows()):
+        for w in [popup, window, pad, island, bar, compose_card] + list(widgets.windows()):
             ui_theme.restyle(w)
     pipeline.replied.connect(lambda _t: QTimer.singleShot(300, widgets.refresh))
     QTimer.singleShot(800, widgets.sync)
@@ -529,6 +549,17 @@ def main(argv: list[str] | None = None) -> int:
         QTimer.singleShot(120, take)  # Windows needs a moment to redraw what was behind it
 
     pipeline.action_after.connect(on_screenshot)
+
+    # ---- while the popup shows, you can just talk
+    class Showing(QObject):
+        def eventFilter(self, _popup, event):  # noqa: N802
+            if event.type() in (QEvent.Show, QEvent.Hide):
+                pipeline.set_showing(event.type() == QEvent.Show)
+            return False
+
+    showing = Showing(popup)
+    popup.installEventFilter(showing)
+    pipeline.set_showing(popup.isVisible())
 
     # ---- tuck the popup away when it's been quiet. "Hey Emerus" brings it back.
     from emerus.ui import autohide
@@ -705,6 +736,8 @@ def main(argv: list[str] | None = None) -> int:
     timer.timeout.connect(check_due)
     timer.start(10_000)
     QTimer.singleShot(1500, lambda: check_due(startup=True))
+    # A timer of a few seconds must be noticed now, not at the next check.
+    pipeline.replied.connect(lambda _t: QTimer.singleShot(0, check_due))
 
     def shutdown():
         index_job["stop"] = True
@@ -720,6 +753,7 @@ def main(argv: list[str] | None = None) -> int:
         spotify_now.close()
         widgets.hide_all()
         island.hide()
+        compose_card.hide()
         marks.hide()
         bar.hide()
         blocker.stop()  # always put your Windows proxy setting back

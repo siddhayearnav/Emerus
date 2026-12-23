@@ -111,7 +111,7 @@ class Stt:
     def __init__(self, text):
         self.text = text
 
-    def transcribe(self, _audio, prompt=None):
+    def transcribe(self, _audio, prompt=None, names=None):
         self.prompt = prompt
         return self.text
 
@@ -148,7 +148,7 @@ def win(tmp_path):
     app = QApplication.instance() or QApplication([])
     db = Database(tmp_path / "x.db")
     hooks = {n: (lambda *_a: None) for n in Hooks.__dataclass_fields__}
-    hooks.update(plugins=None, search=None, handoff=None, calendar=None)
+    hooks.update(plugins=None, search=None, handoff=None, calendar=None, mailer=None)
     w = MainWindow(Settings(db), db, Hooks(**hooks))
     yield w
     w._refresh_timer.stop()

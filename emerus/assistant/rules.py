@@ -88,9 +88,10 @@ def match_pomodoro(low: str) -> Optional[Intent]:
             and not re.search(r"\b(start|begin)\b", low):
         rng = "today" if "today" in low else ("last_week" if "last week" in low else "week")
         return Intent("focus_report", {"range": rng})
-    if not re.search(r"\b(pomodoros?|pomo|focus timer|focus session|tomato timer)\b", low):
+    if not re.search(r"\b(pomodoros?|pomo|focus timer|focus session|tomato timer)\b", low) \
+            or re.match(r"(?:why|who|what (?:is|are|does)|what's a|how (?:do|does|is|are))\b", low):
         return None
-    if re.search(r"\b(stop|cancel|end|quit|finish|kill|abort)\b", low):
+    if re.search(r"\b(stop|cancel|end|quit|finish|kill|abort|(?<!kick )off|close|disable)\b", low):
         return Intent("pomodoro_stop")
     if re.search(r"\bskip\b", low):
         return Intent("pomodoro_skip")
@@ -422,7 +423,7 @@ def _match(t: str) -> Optional[Intent]:
 
     # ---- lock-in / focus mode (optional feature)
     if re.search(r"\b(lock(?:ed)?[\s-]?in|focus mode|grind mode|unlock|lock out)\b", low):
-        if re.search(r"\b(unlock|lock out|off|disable|stop|end|exit|cancel|done|deactivate|over)\b", low):
+        if re.search(r"\b(unlock|lock out|off|disable|stop|end|exit|cancel|done|deactivate|over)\b|\b(?:don'?t|do not|(?:remove|get rid of)(?: the| my| this)?)\s+(?:lock|focus|grind)|^no\s+(?:lock|focus|grind)", low):
             return Intent("lockin_off")
         m = re.search(r"\bfor\s+(?:the\s+next\s+|about\s+)?(an?|\d+|one|two|three|four|five|six|thirty|forty five|ninety)\s*(hours?|hrs?|minutes?|mins?)\b", low)
         if m:
@@ -434,7 +435,7 @@ def _match(t: str) -> Optional[Intent]:
         return Intent("lockin_on")
 
     # ---- do not disturb (optional feature)
-    if re.search(r"\b(do not disturb|don'?t disturb|dnd)\b", low):
+    if re.search(r"\b(do not disturb|don'?t disturb|dnd)\b", low) and not re.match(r"(?:why|who|what|how|is|was)\b", low):
         if re.search(r"\b(off|disable|stop|end|cancel|deactivate)\b", low):
             return Intent("dnd_off")
         m = re.search(r"\bfor\s+(?:the\s+next\s+)?(an?|half an?|\d+|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty five|ninety)\s*(hours?|hrs?|minutes?|mins?)\b", low)

@@ -152,3 +152,29 @@ def test_a_delete_question_still_needs_a_yes(tmp_path, said, left):
     e.handle("cancel my call mom reminder")
     e.handle(said)
     assert len(e.db.pending_reminders()) == left and not e.has_pending
+
+
+class DeafToLinks(Desk):
+    """What the log of 23 December shows: a closed Spotify started by a link stays out of sight until it's started like an app."""
+
+    def open_uri(self, uri):
+        self.asks += 1
+        if self.state == "closed" and self.asked is None:
+            self.state = "tray"
+
+    def open_app(self):
+        self.asks += 1
+        self.asked = self.t if self.asked is None else self.asked
+
+
+def test_a_closed_spotify_is_started_the_way_that_shows_it(tmp_path):
+    d = DeafToLinks("closed", start=1.0)
+    assert engine(tmp_path, d).handle("open spotify").text == "Spotify is open."
+    assert d.t <= 1.5 and d.asks == 1
+
+
+def test_a_spotify_that_starts_out_of_sight_is_asked_again_soon(tmp_path):
+    d = Desk("closed")
+    d.open_app = lambda: (setattr(d, "state", "tray"), setattr(d, "asks", d.asks + 1))
+    assert engine(tmp_path, d).handle("open spotify").text == "Spotify is open."
+    assert d.t <= 2.5 and d.asks == 2

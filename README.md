@@ -26,6 +26,7 @@ Read [PRIVACY.md](PRIVACY.md) for exactly what is processed, what is stored and 
 | "Set a timer for 10 minutes" / "Let me know when 30 seconds is up" | Counts down and tells you |
 | "Clip that" / "Take a screenshot" | Saves a picture of the screen your mouse is on in Pictures > Screenshots, and copies it so you can paste it. The popup stays out of the picture |
 | "Hide the island" / "Show the island" | Puts the floating music player away or brings it back |
+| "No, I said lock in" | Does it, and remembers what it misheard, so the same mistake works next time. When Emerus isn't sure, it asks "Did you mean …?" and remembers your yes. "Forget what you learned" erases all of it |
 | "Never mind" / "Thanks" / "Go away" | Puts the popup away |
 | "Remind me to stand up every weekday at 8 am" / "Remind me to call mom every Monday and Thursday at 6 pm" | Saves a repeating reminder (every day, weekdays, weekends, or the days you name). Deleting it stops the whole series |
 | "Set an alarm for 7 am" / "Wake me up at 6:30 tomorrow" | Saves it as an alarm (a reminder that says "Alarm"). If that time has passed today, it means tomorrow |
@@ -43,9 +44,11 @@ Turn these on in the Emerus window, under **Features**.
 | | "What's due this week?" / "Any deadlines tomorrow?" | Lists them |
 | | "Delete the deadline for physics" | Asks you to confirm first |
 | Calendar | "What's on my calendar tomorrow?" / "What's my next meeting?" / "Do I have any meetings this week?" | Reads your online calendar, once you've linked it (see below) |
+| Emails and messages | "Send an email to Maya with Sam as cc, the subject is lab notes" / "Open Brave, then Gmail and draft it" / "Open WhatsApp and message Sam" | Writes down what you say, reads it back and sends it after your yes (see below) |
+| Websites | "Open YouTube" / "Open Brave then YouTube and play lofi" / "Search Google for flights" | Opens a site from a fixed list in your browser. Uses the App launcher switch |
 | Daily brief | "Brief me" / "What's my day?" | Today's reminders and this week's deadlines |
 | | (automatic) | Once a day at the time you pick (default 8:00 AM), as a notification, read out loud if you want. If your PC was off at that time, it runs when Emerus starts, up to 4 hours later |
-| App launcher | "Open Spotify" / "Launch VS Code" | Opens the program, but only if you added it to your approved list in **Features > App launcher** (file picker, .exe or shortcut). Anything else gets "isn't on your approved app list". If two names match, it asks which |
+| App launcher | "Open Spotify" / "Launch VS Code" | Opens the program, but only if you added it to your approved list in **Features > App launcher** (file picker, .exe or shortcut). **Find my most-used apps** there suggests the ones you use most, from the counts Windows keeps, Store apps and Epic or Steam games included; you choose which to add. Anything else gets "isn't on your approved app list". If two names match, it asks which |
 | Do not disturb | "Do not disturb for 1 hour" / "Turn on do not disturb" / "Turn off do not disturb" | Holds reminders, deadline alerts and the daily brief. They're delivered when it ends, marked as missed. Urgent deadline alerts (2 hours or less before) still come through unless you untick that. Also has buttons in Features and shows in the sidebar and tray tooltip |
 | Lock-in mode | "Emerus, lock in" / "Lock in for 2 hours" / "Unlock" | Focus mode: plays a full-screen pixel animation over your desktop that ends on "LOCKED IN" (pick Dark magic, Void rift, Pixel storm or Hellfire in Features, with a Preview button; click or press Esc to skip), holds reminders and alerts like do not disturb, and shows a movable vertical quick-access bar of sites you chose. Music keeps playing unless you tick "Block music". Sites on your blocked list (for example instagram.com) won't load in browsers that follow the Windows proxy setting. Buttons in Features too |
 | Use other apps | "Click Reply" / "Click the second link" / "Open the File menu" / "Double click Report" | Presses it in the app in front. If several fit, they get numbers and Emerus asks which. The first time in each app, it asks "Can I click and type in ... from now on?" |
@@ -82,9 +85,22 @@ Turn these on in the Emerus window, under **Features**.
 
 Drag them anywhere and they remember the spot. Move the mouse over a widget to see its X, which hides it and turns its switch off.
 
+### Emails and messages by voice
+
+Switch it on in Emerus > Features > Emails and messages. Then say who it's for, and just talk. A small card in the corner shows the text. It never takes the keyboard, so you can go on typing in another window.
+
+- **What you can say in one go:** the address or a name it knows, cc, bcc, the subject and the text. Emerus asks for whatever is missing.
+- **While you talk:** "new line", "new paragraph", "scratch that", "change Monday to Tuesday", "change the subject to ...", "add Sam to cc". Start with "Hey Emerus" to ask for something else in between.
+- **When you're done:** say "that's it", or stop talking for 8 seconds. Emerus reads it back and asks "Should I send it?". Only a plain "yes" or "send it" sends it. Any change asks again.
+- **Later:** "cancel the email" and "continue the email".
+
+To let Emerus send emails itself, link your Gmail: turn on 2-Step Verification, make an app password at myaccount.google.com/apppasswords, and paste its 16 letters into the card on the Features page. Some accounts, such as school and work ones, don't allow app passwords. Without a link, Emerus opens the finished email in Gmail and you press Send.
+
+WhatsApp messages go through the WhatsApp app on your PC, with its window behind yours. Emerus asks once if it may use WhatsApp, puts your words in the message box and presses Send after your yes. Line breaks become spaces there. In other apps, such as Instagram or Discord, it opens the app and copies the text for you to paste.
+
 ### Linking your calendar
 
-This is the one feature that goes online, so it stays off until you link a calendar in Emerus > Features > Calendar.
+This feature goes online, so it stays off until you link a calendar in Emerus > Features > Calendar.
 
 1. On your computer, open Google Calendar > Settings > your calendar > Integrate calendar.
 2. Copy "Secret address in iCal format".
@@ -98,7 +114,7 @@ Why a dictation pad instead of typing into Notepad: typing into another program 
 
 When a reminder is due you get a Windows notification, the popup shows it, and Emerus says it out loud. Reminders that came due while Emerus was closed are shown the next time it starts, marked as missed.
 
-Anything outside that list gets "Sorry, I can't do that." Emerus cannot run commands, open files, browse the web or control other programs. The exceptions are the optional "Use other apps" feature described above, the optional app launcher, which can start a program you approved yourself, with no arguments, file sorting, which moves loose files between your own folders after you say yes, Spotify, where it can search for a song and press play, pause and next, and closing apps, which works like clicking their X.
+Anything outside that list gets "Sorry, I can't do that." Emerus cannot run commands, open files, browse the web or control other programs. The exceptions are emails, messages and the fixed list of websites described above, the optional "Use other apps" feature described above, the optional app launcher, which can start a program you approved yourself, with no arguments, file sorting, which moves loose files between your own folders after you say yes, Spotify, where it can search for a song and press play, pause and next, and closing apps, which works like clicking their X.
 
 ## Talking without repeating "Hey Emerus"
 
@@ -135,6 +151,12 @@ For phrases that do something longer, create `my_commands.json` in `%USERPROFILE
 - `commands`: when you say one of the `say` phrases, Emerus does `do`, written the way you'd say it. It can only use things Emerus can already do.
 - `heard_as`: the right word, then the ways it gets misheard.
 - `artists`: singers and bands you play that Emerus gets wrong. It already knows about 340, listed in `emerus/assistant/artists.json`.
+
+### Names of people
+
+Emerus knows about 1,400 common Indian first names and surnames (`emerus/assistant/people.json`). When it hears a word it doesn't know that sounds like one of them, in the dictation pad, a form, a reminder or any other request, it listens to that part again with those names in mind. It still gets many names wrong, above all short ones and in a noisy room.
+
+Names you add yourself work much better, and are spelled your way. Type them in **Settings > Names to spell your way**, most used first: the first five count most. The name in your form details is used too.
 
 ## Writing a plugin
 
@@ -242,13 +264,13 @@ The popup is just the shark at the top middle of the screen, with a small glassy
 - **Drag it** anywhere. It returns to the top middle the next time Emerus starts.
 - **Ctrl+Alt+Space** opens it from anywhere with a box to type in. Change it in Settings. If another program already uses it, a setup note tells you.
 - **Hide** in the menu (or Esc in the text box) sends Emerus to the tray. It stops talking and only responds again when you say the wake phrase, which also brings the popup back. Reminders and alerts still come through.
-- What you said and the reply disappear after 45 seconds and are never saved.
+- **The text goes quickly.** About a second after Emerus has said its reply, or once there has been time to read it, only the shark and the microphone dot are left. A question stays until you answer it. You can keep giving requests while the shark is up. Nothing you say is saved.
 
 ## Wake word
 
-The default wake phrase is **"Hey Emerus"** or **"Yo Emerus"**. You can also say a request in the same breath ("Hey Emerus, lock in"), and a bare "Emerus" works when a request follows it ("Emerus lock in").
+The default wake phrase is **"Hey Emerus"** or just **"Emerus"**. You can also say a request in the same breath ("Emerus, lock in"). Without "Hey", Emerus checks the sound a second time, because the speech model writes "Emerus" for many similar words ("memories", "Emma"). A few very close words, such as "emeritus", can still wake it.
 
-No ready-made "Hey Emerus" openWakeWord model exists, so this uses the local speech model instead: when Emerus hears speech louder than the room noise, it transcribes that short burst on your PC and checks whether it starts with "Hey/Yo Emerus". Anything else is discarded right away. Trade-offs: it uses more CPU than openWakeWord while people talk nearby, and it can be slower to react (about half a second after you stop talking, plus transcription time). If that's a problem, pick "Hey Jarvis", "Alexa" or "Hey Mycroft" in Settings, which use openWakeWord.
+No ready-made "Hey Emerus" openWakeWord model exists, so this uses the local speech model instead: when Emerus hears speech louder than the room noise, it transcribes that short burst on your PC and checks whether it starts with "Hey Emerus" or "Emerus". Anything else is discarded right away. Trade-offs: it uses more CPU than openWakeWord while people talk nearby, and it can be slower to react (about half a second after you stop talking, plus transcription time). If that's a problem, pick "Hey Jarvis", "Alexa" or "Hey Mycroft" in Settings, which use openWakeWord.
 
 To use a custom phrase such as "Hey Emerus", train a model with openWakeWord's [automatic training notebook](https://github.com/dscripka/openWakeWord#training-new-models) (it runs in Google Colab, separate from Emerus), save the `.onnx` file into `models\wakeword\`, and type its full path into Settings > Wake word. Then restart Emerus.
 
@@ -273,6 +295,8 @@ emerus/
   plugins.py           optional plugins: discovery, fingerprint approval, loading, matching
   handoff.py           phone handoff (hidden for now: AVAILABLE = False, never starts)
   paths.py             where data and models live
+  compose/             optional: emails, messages and websites. session.py is the conversation, mailer.py the only code that
+                       sends email, whatsapp.py types into WhatsApp, sites.py the fixed list of websites
   control/             optional: using the app in front
     commands.py        what you can say ("click Reply", "type hello")
     safety.py          what is never touched, and what needs a yes
@@ -288,6 +312,7 @@ emerus/
     engine.py          request -> validated action -> reply; one pending follow-up in RAM
     features.py        optional deadline alerts, daily brief, do-not-disturb checks
     apps.py            optional app launcher: approved list, matching, launch
+    usedapps.py        suggests your most-used apps for the launcher
     dictation.py       optional dictation: spoken edit/save phrases, safe file names, save confirmation
     recurrence.py      repeating reminders: "every weekday", next occurrence
     routines.py        optional routines: validation, matching by name, schedules

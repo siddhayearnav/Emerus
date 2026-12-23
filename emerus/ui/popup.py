@@ -2,7 +2,8 @@
 
 There is no box around it. The shark's face shows the state, and it gets a purple
 aura while Emerus talks. The text bar shows what Emerus says, or what it heard, or
-a short hint. A pink dot in the bar means the microphone is open.
+a short hint. A pink dot in the bar means the microphone is open. Once Emerus is
+done, the text goes and only the dot stays, unless it asked you something.
 
 Click the shark to mute Emerus: it stops listening and talking until you click
 again. Right-click for every option. Drag any part to move the popup. A second bar
@@ -27,6 +28,9 @@ from emerus.ui.icons import set_icon
 from emerus.ui.theme import CANVAS, MIC_ON, SECONDARY, STATE_LABELS, TEXT, apply_css, controls_css, load_fonts
 from emerus.ui.widgets import Mascot, icon_button, set_property, text
 
+IDLE = ("Listening", "Ready")
+AFTER_SPEECH = 1.0  # seconds the text stays once Emerus has said it
+READ_BASE, READ_PER_CHAR, READ_MAX = 1.2, 0.045, 12.0  # but never less than it takes to read
 AURA = "#a16cff"  # the light purple in the shark
 
 # The bar's hint when there is no request or reply. Any other state shows its own detail there.
@@ -153,14 +157,15 @@ class Glass(QWidget):
         edge.setColorAt(1, QColor(255, 255, 255, 22))
         p.setPen(QPen(edge, 1))
         p.setBrush(body)
-        p.drawRoundedRect(r, self.RADIUS, self.RADIUS)
-        top = QRectF(r.x() + 2, r.y() + 1.5, r.width() - 4, 15)
+        radius = min(self.RADIUS, r.height() / 2)
+        p.drawRoundedRect(r, radius, radius)
+        top = QRectF(r.x() + 2, r.y() + 1.5, r.width() - 4, min(15.0, r.height() / 2))
         shine = QLinearGradient(top.topLeft(), top.bottomLeft())
         shine.setColorAt(0, QColor(255, 255, 255, 38))
         shine.setColorAt(1, QColor(255, 255, 255, 4))
         p.setPen(Qt.NoPen)
         p.setBrush(shine)
-        p.drawRoundedRect(top, min(self.RADIUS - 2, 7.5), min(self.RADIUS - 2, 7.5))
+        p.drawRoundedRect(top, top.height() / 2, top.height() / 2)
 
 
 def _style(font: str) -> str:
@@ -205,6 +210,9 @@ class Popup(QWidget):
         self.avoid: Callable[[], Optional[QRect]] = lambda: None  # something else at the top middle to stay under
         self._shown_first = False  # the reply on screen is still to be spoken
         self.expanded = False  # the text box is showing
+        self.waiting: Callable[[], bool] = lambda: False  # has Emerus asked something you haven't answered?
+        self._cleared = False  # done with the last request, so no text until something new
+        self._shown_at = 0.0
 
         self.setFixedWidth(self.WIDTH)
         v = QVBoxLayout(self)
@@ -220,11 +228,15 @@ class Popup(QWidget):
         self.controls = self._build_controls()
         v.addWidget(self.controls, 0, Qt.AlignHCenter)
         self.controls.hide()
+        v.addStretch(1)
         self.bar.raise_()
 
         self._clear_timer = QTimer(self)
         self._clear_timer.setSingleShot(True)
         self._clear_timer.timeout.connect(self._clear_conversation)
+        self._done_timer = QTimer(self)
+        self._done_timer.setSingleShot(True)
+        self._done_timer.timeout.connect(self._done)
         self.set_mic(False)
         self.set_state("Processing", "Starting up…")
 
@@ -288,7 +300,7 @@ class Popup(QWidget):
         self.bar.layout().invalidate()
         self.bar.setFixedSize(self.bar.layout().sizeHint())
         self.layout().invalidate()
-        height = self.layout().sizeHint().height()
+        height = max(self.layout().sizeHint().height(), self.aura.height())  # never cut the aura off
         if height != self.height():
             self.setFixedHeight(height)
             self.place()
@@ -307,7 +319,12 @@ class Popup(QWidget):
             self._reply = detail  # said without being shown first, like the greeting
         elif self._state == "Speaking" and state != "Speaking":
             self._shown_first = False
-        self._state = state
+        before, self._state = self._state, state
+        if state not in IDLE:
+            self._done_timer.stop()
+            self._cleared = False
+        elif before not in IDLE:
+            self._clear_soon(AFTER_SPEECH if before == "Speaking" else 0.0)
         self.mascot.set_state(state)
         self.mascot.setAccessibleName(STATE_LABELS.get(state, state))
         self.aura.set_on(state == "Speaking")
@@ -321,12 +338,21 @@ class Popup(QWidget):
         hint = HINTS.get(self._state, self._detail)
         if self._state == "Ready" and self._voice_ok:
             hint = "Right-click the shark and pick Listen now to talk."
-        value = said or self._heard or hint
+        value = said or self._heard or ("" if self._cleared else hint)
         self.says.setText(value)
         set_property(self.says, "quiet", not said)
         self.says.ensurePolished()
         self.says.setFixedWidth(self._text_width(value))
         self._fix_height(self.says)
+        self._render_bar()
+
+    def _render_bar(self) -> None:
+        """Without any text the bar is just the microphone's dot, or nothing."""
+        has_text = bool(self.says.text())
+        self.bar.layout().setContentsMargins(*((16, 7, 16, 8) if has_text else (6, 6, 6, 6)))
+        self.says.setVisible(has_text)
+        self.mic_dot.setVisible(self._mic)
+        self.bar.setVisible(self._mic or has_text)
         self._refit()
 
     def _text_width(self, value: str) -> int:
@@ -348,8 +374,7 @@ class Popup(QWidget):
 
     def set_mic(self, on: bool) -> None:
         self._mic = on
-        self.mic_dot.setVisible(on)
-        self._refit()
+        self._render_bar()
 
     def set_paused(self, paused: bool) -> None:
         if paused:
@@ -367,9 +392,28 @@ class Popup(QWidget):
         self._conversation_changed()
 
     def _conversation_changed(self) -> None:
+        self._shown_at = time.monotonic()
+        self._cleared = False
         self._render_text()
         self.activity.emit()
         self._clear_timer.start(45_000)
+        if self._state in IDLE:
+            self._clear_soon()
+
+    def _clear_soon(self, at_least: float = 0.0) -> None:
+        """Take the text away in `at_least` seconds, or when there has been time to read it."""
+        text = self._reply or self._heard
+        if text:
+            read = min(READ_BASE + READ_PER_CHAR * len(text), READ_MAX)
+            left = max(at_least, self._shown_at + read - time.monotonic())
+            self._done_timer.start(round(left * 1000))
+
+    def _done(self) -> None:
+        if self.waiting():
+            self._done_timer.start(500)  # a question stays until it's answered or dropped
+        elif self.isVisible():  # what came while it was hidden waits for you to open it
+            self._cleared = True
+            self._clear_conversation()
 
     def _clear_conversation(self) -> None:
         # Text on screen is temporary too; it is never saved.
@@ -403,6 +447,12 @@ class Popup(QWidget):
 
     def appear(self, focus: bool = True) -> None:
         """Show the popup. With focus=False it appears without taking over the keyboard, and without the text box."""
+        if not self.isVisible():
+            self._cleared = False
+            self._shown_at = time.monotonic()
+            self._render_text()
+            if self._state in IDLE:
+                self._clear_soon()
         self.set_expanded(focus or bool(self.input.text().strip()))
         self.place()
         self.setAttribute(Qt.WA_ShowWithoutActivating, not focus)

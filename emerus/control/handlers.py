@@ -315,6 +315,8 @@ class ControlMixin:
         if what == "summary":
             title = s.short(re.sub(rf"\s+[-–—]\s+{re.escape(win.app)}$", "", win.title), 90)
             names, _ = self._look(win, lambda els: [e for e in s.reading_order(els) if e.name and e.kind in (s.BUTTON, s.LINK, s.TAB, s.CHECK, s.BOX)], 1.0)
+            # what the app is for comes first: its buttons, then its boxes, then the window's own corner buttons
+            names.sort(key=lambda e: (e.name in ("Minimize", "Maximize", "Restore", "Close"), e.kind == s.BOX))
             some = list(dict.fromkeys(s.short(e.name, 30) for e in names))[:6]
             return Reply(f"You're in {win.app}{f': {title}' if title and title != win.app else ''}."
                          + (f" You can click {', '.join(some)}{' and more' if len(names) > 6 else ''}." if some else ""),
@@ -436,6 +438,10 @@ class ControlMixin:
     def _other_request(self, text: str, now: datetime, no: bool):
         """You asked for something else instead of answering."""
         return None if no or not self.understanding.plan(text) else self._new_request(text, now)
+
+    @staticmethod
+    def asks_a_name(p) -> bool:
+        return forms.wants_a_name(forms.asks_for(p.options[1][0]))
 
     def _answer_box(self, p, text: str, norm: str):
         from emerus.assistant.engine import Reply

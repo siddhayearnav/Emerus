@@ -234,3 +234,20 @@ def test_a_slow_or_failing_look_does_not_end_the_looking(monkeypatch):
 
     w._find = missing
     assert w.find(1) is None and w.find(1) is None
+
+
+@pytest.mark.parametrize("broken,limit", [(True, 1.5), (False, 6.5)])
+def test_an_error_page_is_not_waited_for(tmp_path, broken, limit):
+    """Spotify shows "RELOAD PAGE" when its search page failed. Its quick search still works then."""
+    d = Desk(running=True)
+    if broken:
+        d.__class__ = type("Broken", (Desk,), {"button_names": ["Go back", "RELOAD PAGE", "Play Daily Mix 1"]})
+    _, _, note = ask(tmp_path, d, "play Black Beatles on Spotify")
+    assert note["seconds"]["quick search"] <= limit and ("RELOAD" in str(note["other buttons"])) is broken
+
+
+def test_an_error_page_that_goes_away_is_fine(tmp_path):
+    d = Desk(running=True, results=BEATLES)
+    d.__class__ = type("Brief", (Desk,), {"button_names": property(lambda self: ["RELOAD PAGE"] if self.t < 0.2 else ["Home"])})
+    text, _, note = ask(tmp_path, d, "play Black Beatles on Spotify")
+    assert text.startswith("Playing Black Beatles") and note["how"].startswith("button")
