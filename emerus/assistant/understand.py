@@ -1,0 +1,461 @@
+"""Understanding requests that aren't worded like a built-in phrase.
+
+Four small steps around the fixed rules in rules.py, all on this computer:
+
+1. fix_transcript(): repairs words the speech model tends to mishear
+   ("sportify" -> "Spotify") and time formats it writes oddly ("6.30am").
+2. plan(): splits one sentence into several actions ("open Spotify and play
+   Starboy"). It splits only where BOTH sides are commands, so names such as
+   "Rock and Roll" and reminder texts stay in one piece.
+3. PhraseModel: a small text classifier trained at startup on the example
+   phrases in phrases.json. It only picks actions that need no details and
+   can't delete anything. When it's unsure, Emerus asks instead of acting.
+4. Your own phrases, from the Commands page (myphrases.py) and from
+   my_commands.json in the Emerus data folder.
+
+Nothing here can add new abilities: every result is an Intent that goes
+through actions.validate() like any other.
+"""
+
+from __future__ import annotations
+
+import difflib
+import json
+import logging
+import re
+from pathlib import Path
+from typing import Iterable, Optional
+
+import numpy as np
+
+from emerus.assistant import dogs, rules, tidy, wordings
+from emerus.assistant.actions import Intent
+from emerus.assistant.artists import Artists, key, sound
+from emerus.assistant.closeapp import COMMON
+from emerus.assistant.myphrases import COMMANDS, MyPhrases
+from emerus.control import commands
+from emerus.assistant.timeparse import WHEN_RE, spoken_times
+
+log = logging.getLogger("emerus.understand")
+
+PHRASES_FILE = Path(__file__).with_name("phrases.json")
+MAX_STEPS = 5
+ACT_AT = 0.60  # do it
+ASK_AT = 0.38  # "Did you want me to ...?"
+MAX_PROMPT_CHARS = 500
+
+# Everything after these is the user's own words, so a later "and" usually belongs to them.
+FREE_TEXT = {"create_reminder", "add_deadline", "find_files", "delete_reminder", "delete_deadline", "followup_move"}
+
+QUESTIONS = {
+    "music_pause": "pause the music", "music_resume": "resume the music", "music_stop": "stop the music",
+    "music_next": "skip to the next song", "music_volume:up": "turn the volume up",
+    "music_volume:down": "turn the volume down", "get_time": "tell you the time", "help": "tell you what I can do",
+    "daily_brief": "give you your daily brief", "list_reminders": "read your reminders",
+    "list_deadlines": "list your deadlines", "lockin_on": "start lock-in mode", "lockin_off": "end lock-in mode",
+    "dnd_on": "turn on do not disturb", "dnd_off": "turn off do not disturb", "pomodoro_start": "start a pomodoro",
+    "pomodoro_status": "check the pomodoro", "focus_report": "read your focus stats",
+    "start_dictation": "start dictation", "pause_listening": "stop listening",
+}
+
+
+ALIKE_AT = 0.86  # how much alike two sentences must sound before one stands for the other
+# More ways to say the commands above, for telling what a misheard sentence was.
+SOUND_TOO = ["scrap it", "cancel it", "quit lock in mode", "stop lock in", "exit lock in mode", "end lock in", "not this song", "skip this song", "skip this one",
+             "skip it", "mic off", "mute the mic", "turn the volume up", "turn the volume down", "stop do not disturb", "do not disturb on", "snooze", "clear all deadlines",
+             "clear all reminders", "what's due soon", "let's do a pomodoro", "stop the pomodoro", "skip the break",
+             "hide the spotify island", "show the spotify island", "clip that", "what time is it", "what's the date today", "put them back", "clean up my documents"]
+# Small words it writes differently, where only one reading makes sense.
+_SLIPS = [
+    (re.compile(r"^(?P<a>(?!.*\b(?:i|you|we|they|to|can|could|will|would|should|must|please)\b).*\w)[,]? do (?=(?:on |by |this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|(?:today|tomorrow|tonight)\b)", re.I), r"\g<a> due "),
+    (re.compile(r"\bad (?=(?:a |my )?(?:deadline|reminder)s?\b)", re.I), "add "),
+    (re.compile(r"\bpost-pone", re.I), "postpone"),
+    (re.compile(r"^quick (?=lock(?:ed)?[ -]in\b)", re.I), "quit "),
+    (re.compile(r"\block and(?=(?: please)?[.!?]*$)", re.I), "lock in"),
+    (re.compile(r"\b(\d{1,2}(?::\d\d)?)\s*([ap])\s*gm\b", re.I), r"\1 \2m"),
+    (re.compile(r"\bwhat'?s the (?:date|day) to day\b", re.I), "what's the date today"),
+    (re.compile(r"^(?P<a>(?:open|close|quit|exit|launch|start|stop) )what'?s up\b", re.I), r"\g<a>WhatsApp"),
+    # Only right before the whole name: "often Spotify", "open, Spotify", "open a Spotify and".
+    (re.compile(r"^(?!open spotify$)(?:oh |uh |um |yo )?(?:open|opens|opened|opening|often|hope in|up in|upon|happen|opel|oppen|and)[,.]? (?:a |the |up )?spotify(?: (?:bro|bruh|man|dude|and|then|yo))?[,.!? ]*$", re.I), "open Spotify"),
+    (re.compile(r"^(?P<a>(?:sort|clean up|organi[sz]e|tidy) )(?:why|by|mine) (?=downloads|desktop|documents)", re.I), r"\g<a>my "),
+    (re.compile(r"^spotify(?: please)?[.!? ]*$", re.I), "open Spotify"),
+]
+
+_THANKS = re.compile(r"(?:hey\s+)?(?:emerus\W+)?(?:(?:ok|okay|cool|great|nice|perfect|alright|awesome|no|nah|got it)\W+)*(?:thanks|thank you|thx|ty)(?:\s+(?:a lot|so much|bro|man|emerus|dude))*\W*", re.I)
+
+
+def _load(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        log.warning("Couldn't read %s: %s", path.name, e)
+        return {}
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' ]+", " ", text.lower())).strip()
+
+
+class PhraseModel:
+    """TF-IDF word and letter features with softmax regression, in plain numpy.
+
+    Weight decay and a "none" class with unrelated sentences keep it from
+    memorising the examples or forcing every sentence into some action.
+    """
+
+    def __init__(self, examples: dict[str, list[str]], epochs: int = 300, lr: float = 8.0, decay: float = 1e-4):
+        self.labels = sorted(examples)
+        texts = [(_clean(t), i) for i, lb in enumerate(self.labels) for t in examples[lb]]
+        feats = [self._features(t) for t, _ in texts]
+        df: dict[str, int] = {}
+        for f in feats:
+            for k in f:
+                df[k] = df.get(k, 0) + 1
+        self.vocab = {k: i for i, k in enumerate(sorted(df))}
+        self.idf = np.array([np.log((1 + len(feats)) / (1 + df[k])) + 1 for k in sorted(df)])
+        x = np.stack([self._vector(f) for f in feats])
+        y = np.eye(len(self.labels))[[i for _, i in texts]]
+        weight = 1.0 / y.sum(0)[y.argmax(1)]  # every action counts the same, however many examples it has
+        weight /= weight.sum()
+        self.w = np.zeros((x.shape[1], len(self.labels)))
+        self.b = np.zeros(len(self.labels))
+        for _ in range(epochs):
+            g = (self._softmax(x @ self.w + self.b) - y) * weight[:, None]
+            self.w -= lr * (x.T @ g + decay * self.w)
+            self.b -= lr * g.sum(0)
+
+    @staticmethod
+    def _features(text: str) -> dict[str, float]:
+        words = text.split()
+        out: dict[str, float] = {}
+        for w in words:
+            out["w:" + w] = out.get("w:" + w, 0) + 1.0
+            p = f"<{w}>"
+            for n in (3, 4):
+                for i in range(len(p) - n + 1):
+                    out["c:" + p[i:i + n]] = out.get("c:" + p[i:i + n], 0) + 0.3
+        for a, b in zip(["^"] + words, words + ["$"]):
+            out[f"b:{a} {b}"] = out.get(f"b:{a} {b}", 0) + 0.8
+        return out
+
+    def _vector(self, feats: dict[str, float]) -> np.ndarray:
+        v = np.zeros(len(self.vocab))
+        for k, n in feats.items():
+            i = self.vocab.get(k)
+            if i is not None:
+                v[i] = n * self.idf[i]
+        norm = np.linalg.norm(v)
+        return v / norm if norm else v
+
+    @staticmethod
+    def _softmax(z: np.ndarray) -> np.ndarray:
+        e = np.exp(z - z.max(-1, keepdims=True))
+        return e / e.sum(-1, keepdims=True)
+
+    def guess(self, text: str) -> tuple[str, float]:
+        feats = self._features(_clean(text))
+        words = _clean(text).split()
+        known = [w for w in words if "w:" + w in self.vocab]
+        if not known:
+            return "none", 1.0
+        p = self._softmax(self._vector(feats) @ self.w + self.b)
+        i = int(p.argmax())
+        # Words it has never seen mean the sentence may be about something else.
+        return self.labels[i], float(p[i]) * (0.5 + 0.5 * len(known) / len(words))
+
+
+def intent_for(label: str) -> Intent:
+    action, _, arg = label.partition(":")
+    return Intent(action, {"direction": arg} if arg else {})
+
+
+class Understanding:
+    def __init__(self, phrases: Path = PHRASES_FILE, user_file: Optional[Path] = None,
+                 mine: Optional[MyPhrases] = None):
+        self.base = _load(phrases)
+        self.user_file = user_file
+        self.mine = mine or MyPhrases()
+        self.artists = Artists()
+        self._apps: set[str] = set(COMMON)
+        self._sounds: list[tuple[str, Optional[tuple], str]] = []
+        self._user: dict = {}
+        self._user_mtime: Optional[float] = None
+        self.model = PhraseModel(self.base.get("examples") or {"none": ["hello"], "help": ["help"]})
+        self._compile()
+
+    # ------------------------------------------------------ your own phrases
+    def _refresh(self) -> None:
+        if self.user_file is None:
+            return
+        try:
+            mtime = self.user_file.stat().st_mtime
+        except OSError:
+            mtime = None
+        if mtime != self._user_mtime:
+            self._user_mtime = mtime
+            self._user = _load(self.user_file) if mtime is not None else {}
+            mine = self._user.get("artists")
+            self.artists.extra = [str(a) for a in mine] if isinstance(mine, list) else []
+            self._compile()
+
+    def _compile(self) -> None:
+        def table(key: str) -> dict[str, str]:
+            out: dict[str, str] = {}
+            for src in (self.base, self._user):
+                entries = src.get(key)
+                for right, wrongs in (entries.items() if isinstance(entries, dict) else ()):
+                    for w in wrongs if isinstance(wrongs, list) else [wrongs]:
+                        if _clean(str(w)):
+                            out[_clean(str(w))] = str(right)
+            return out
+
+        self._heard = table("heard_as")
+        self._heard_apps = {**self._heard, **table("heard_as_app_name")}
+        alts = "|".join(re.escape(w).replace(r"\ ", r"[\s,.]+") for w in sorted(self._heard, key=len, reverse=True))
+        self._heard_re = re.compile(rf"\b(?:{alts})\b", re.I) if alts else None
+        app_alts = "|".join(re.escape(w).replace(r"\ ", r"[\s,.]+") for w in sorted(self._heard_apps, key=len, reverse=True))
+        # A name position: right after "open", or after "on/from/in" at the end of a music request.
+        self._app_re = re.compile(
+            rf"^(?P<a>(?:open(?:\s+up)?|close|quit|exit|kill|shut down|launch|lunch|start|fire up|pull up|bring up)\s+)(?P<x>{app_alts})"
+            rf"(?=$|[\s,.]+(?:and|then|to|app|play|put)\b|[.!?]*$)", re.I) if app_alts else None
+        self._on_re = re.compile(
+            rf"(?P<a>\b(?:play|put on|put|listen to|throw on)\b.+\s(?:on|from|in|with)\s+)(?P<x>{app_alts})(?=[.!?\s]*$)",
+            re.I) if app_alts else None
+        self._commands = []
+        for c in self._user.get("commands") or []:
+            if isinstance(c, dict) and c.get("do"):
+                says = c.get("say") or []
+                for s in says if isinstance(says, list) else [says]:
+                    if _clean(str(s)):
+                        self._commands.append((_clean(str(s)), str(c["do"])))
+
+    def own_command(self, text: str) -> Optional[str]:
+        """The request one of your own phrases stands for, if this is one."""
+        self._refresh()
+        usual = self.mine.expand(text)
+        if usual is not None:
+            return usual
+        t = _clean(rules.normalize(text))
+        best = max(((difflib.SequenceMatcher(None, t, s).ratio(), do) for s, do in self._commands), default=(0, ""))
+        return best[1] if best[0] >= 0.88 else None
+
+    # ---------------------------------------------------------- mishearings
+    def prompt(self, names: Iterable[str] = ()) -> str:
+        """Words for the speech model to expect. Kept short: whisper only reads the end of a long prompt."""
+        self._refresh()
+        base = str(self.base.get("prompt") or "")
+        room = MAX_PROMPT_CHARS - len(base)
+        extra, seen = [], set()
+        artists = [str(a) for src in (self._user, self.base) for a in (src.get("artists") or [])]
+        for n in [*self.mine.names(), *names, *artists]:
+            n = str(n).strip()
+            if n and n.lower() not in seen and n.lower() not in base.lower() and len(n) + 2 <= room:
+                seen.add(n.lower())
+                extra.append(n)
+                room -= len(n) + 2
+        return (", ".join(extra) + ". " if extra else "") + base
+
+    def music_request(self, query: str, more: Iterable[str] = ()) -> tuple[str, str]:
+        """(what to search for, the artist it should be by or "") for "play ..."."""
+        self._refresh()
+        return self.artists.request(query, more)
+
+    def fix_transcript(self, text: str, app_names: Iterable[str] = ()) -> str:
+        self._refresh()
+        t = re.sub(r"\b(\d{1,2})[.](\d{2})\s*([ap])\.?\s*m\b", r"\1:\2 \3m", spoken_times(text), flags=re.I)
+        t = re.sub(r"\b(at|for|by)\s+(\d{1,2})[.](\d{2})\b(?!\s*%)", r"\1 \2:\3", t, flags=re.I)
+        lead = rules.WAKE_PREFIX.match(t)
+        cut = lead.end() if lead else 0
+        for rx, right in _SLIPS:
+            t = t[:cut] + rx.sub(right, t[cut:])
+
+        def swap(m: re.Match) -> str:
+            return self._heard_apps[_clean(m.group(0))].capitalize()
+
+        if self._heard_re is not None:
+            t = self._heard_re.sub(swap, t)
+        lead = rules.WAKE_PREFIX.match(t)
+        head, body = (t[:lead.end()], t[lead.end():]) if lead else ("", t)
+        loose = rules.loosen(body)
+        if loose and body.lower().find(loose.lower()) > 0:  # "can you open sport event"
+            cut = body.lower().find(loose.lower())
+            head, body = head + body[:cut], body[cut:]
+        names = {a.lower() for a in app_names}
+        self._apps = {_clean(n) for a in [*app_names, *COMMON] for n in (a, a.split()[-1])}
+        for rx in (self._app_re, self._on_re):
+            if rx is not None:
+                m = rx.search(body)
+                if m and _clean(m.group("x")) not in names:  # an app really called that wins
+                    right = self._heard_apps[_clean(m.group("x"))].capitalize()
+                    body = body[:m.start("x")] + right + body[m.end("x"):]
+        return head + body
+
+    @staticmethod
+    def fix_app_name(name: str, known: Iterable[str]) -> str:
+        """The known app this name almost certainly means, or the name unchanged."""
+        known = list(known)
+        low = _clean(name)
+        if not low or any(_clean(k) == low for k in known):
+            return name
+        scored = sorted(((difflib.SequenceMatcher(None, low.replace(" ", ""), _clean(k).replace(" ", "")).ratio(), k)
+                         for k in known), reverse=True)
+        if scored and scored[0][0] >= 0.78 and (len(scored) == 1 or scored[0][0] - scored[1][0] > 0.08):
+            return scored[0][1]
+        return name
+
+    # ---------------------------------------------------- several steps at once
+    _JOIN = re.compile(r"(?:\s*[,.;!?]+\s+|\s+)(?P<word>and then|and also|after that|then|and|also)\s+|\s*[,.;!?]+\s+", re.I)
+
+    def plan(self, text: str) -> list[Intent]:
+        """The actions in this sentence, or [] if any part isn't a known command."""
+        if _THANKS.fullmatch(text.strip()):
+            return [Intent("dismiss")]
+        t = rules.normalize(text)
+        if dogs.said(t):
+            return [Intent("dogs")]
+        if dogs.teach(t):
+            return [Intent("teach_dogs")]
+        t = re.sub(r"^((?:open|launch|start)(?:\s+up)?\s+spotify)\s+(?=(?:play|put on|search)\b)", r"\1 and ", t, flags=re.I)
+        steps = self._split(t, MAX_STEPS)
+        return self._merge(steps) if steps else []
+
+    def _match(self, text: str) -> Optional[Intent]:
+        """rules.match(), for the many other ways to say the same thing too."""
+        t = rules.normalize(self.mine.expand(text) or text)
+        for said in dict.fromkeys((t, rules.loosen(t))):
+            if (hit := tidy.match(said) or commands.match(said, self.is_app)) is not None:
+                return hit
+        t = wordings.durations(t)
+        for said in dict.fromkeys((t, rules.loosen(t))):
+            words = wordings.reword(said, self.is_app, self._is_artist)
+            hit = rules.match(words) if words else None
+            if hit is not None:
+                return hit
+        return rules.match(t)
+
+    def is_app(self, name: str) -> bool:
+        return _clean(name) in self._apps
+
+    def _is_artist(self, name: str) -> bool:
+        return self.artists.exactly(name)
+
+    def _split(self, t: str, budget: int) -> list[Intent]:
+        whole = self._match(t)
+        if budget > 1:
+            for m in self._JOIN.finditer(t):
+                left_text, right_text = t[:m.start()], t[m.end():]
+                left = self._match(left_text)
+                if left is None or not right_text.strip():
+                    continue
+                if left.action in FREE_TEXT:
+                    # "alarm for 7 am and play music" splits; "remind me to buy milk and play chess" doesn't.
+                    spans = list(WHEN_RE.finditer(left_text))
+                    bare_alarm = left.args.get("text") in ("Alarm", "Alarm: timer") and "when_text" in left.args
+                    ends_with_time = bare_alarm or bool(spans) and spans[-1].end() >= len(left_text.rstrip(" .")) - 1
+                    if not (ends_with_time or (m.group("word") or "").lower() in ("and then", "after that")):
+                        continue
+                right = self._split(rules.normalize(right_text), budget - 1)
+                if not right:
+                    continue
+                if left.action == "screen_type" and right[0].action not in ("screen_click", "screen_key", "screen_type"):
+                    continue  # "type I'll open the door and play music"
+                if left.action == "music_play" and not self._clearly_separate(right[0], right_text):
+                    continue
+                return [left] + right
+        return [whole] if whole is not None else []
+
+    @staticmethod
+    def _clearly_separate(nxt: Intent, words: str) -> bool:
+        """After "play X and ...", is the rest a new command rather than part of the title?"""
+        if len(words.split()) < 2 or nxt.action in ("music_play", "music_next", "music_stop", "music_pause", "music_resume"):
+            return False
+        if nxt.action == "close_app":  # "play X and close Chrome", but not "... and close your eyes"
+            return all(n.lower() in COMMON for n in nxt.args.get("name", "").split(", "))
+        return nxt.action != "open_app" or nxt.args.get("name", "").lower() == "spotify"
+
+    @staticmethod
+    def _merge(steps: list[Intent]) -> list[Intent]:
+        """"Open Spotify" + "play Starboy" is one thing: play Starboy on Spotify."""
+        out: list[Intent] = []
+        for s in steps:
+            prev = out[-1] if out else None
+            if prev is not None and prev.action == "open_app" and prev.args.get("name", "").lower() == "spotify" \
+                    and s.action in ("music_play", "find_files"):
+                query = re.sub(r"^for\s+", "", s.args.get("query", "music"), flags=re.I)
+                out[-1] = Intent("music_play", {"query": query, "service": "spotify"})
+                if query == "music":  # searching for a song brings Spotify's window up by itself
+                    out[-1].args["show"] = True
+            else:
+                out.append(s)
+        return out
+
+    # ------------------------------------------------------------ looser wording
+    _VERB = re.compile(r"\b(?:play|put on|open|launch|remind me|wake me|set (?:an?|my) (?:alarm|reminder|timer))\b.*", re.I)
+    _NOT_A_REQUEST = re.compile(r"\b(?:don'?t|do not|didn'?t|never|not|who|why|how|when|what|which|did|does|was|were|he|she|they)\b", re.I)
+
+    def tail_command(self, text: str, app_names: Iterable[str] = ("Spotify",)) -> list[Intent]:
+        """"I'm so bored, play some Drake": the command after a short lead-in."""
+        t = rules.normalize(text)
+        m = self._VERB.search(t)
+        if not m or m.start() == 0:
+            return []
+        lead = t[:m.start()].split()
+        if len(lead) > 7 or self._NOT_A_REQUEST.search(" ".join(lead)) or \
+                re.sub(r"\W", "", lead[-1].lower()) in {"to", "a", "an", "the", "can", "can't", "will", "good", "of", "in", "is", "my", "i"}:
+            return []
+        steps = self.plan(m.group(0))
+        if steps and steps[0].action == "open_app" and steps[0].args.get("name", "").lower() not in {n.lower() for n in app_names}:
+            return []  # "is the shop open on Sunday"
+        if steps and steps[0].args.get("query", "").lower() in {"another one", "another", "another song", "something else"}:
+            return [Intent("music_next")]
+        return steps
+
+    def better_than_open(self, steps: list[Intent], text: str, app_names: Iterable[str]) -> Optional[tuple[str, float]]:
+        """"Start focusing" looks like opening an app called "focusing". If no such app is known
+        and the example phrases point somewhere else, trust them instead."""
+        if len(steps) != 1 or steps[0].action != "open_app":
+            return None
+        known = {n.lower() for n in app_names}
+        if self.is_app(steps[0].args.get("name", "")):
+            return None
+        if self.fix_app_name(steps[0].args.get("name", ""), known).lower() in known:
+            return None
+        label, p = self.guess(text)
+        return (label, p) if label and p >= ASK_AT else None
+
+    def sounds_like(self, text: str) -> Optional[str]:
+        """The command this rhymes with: "quick lock in mode" -> "quit lock in mode". Only for words said to
+        Emerus that mean nothing else, and only commands that carry no words of your own."""
+        t = rules.loosen(rules.normalize(text))
+        heard = sound(key(t))
+        if len(heard) < 5 or len(t.split()) > 7 or not wordings.said_to_emerus(t):  # "turn off the fan"
+            return None
+        if not self._sounds:
+            says = [(p, label) for label, ps in (self.base.get("examples") or {}).items() for p in ps]
+            says += [(p, c.key) for c in COMMANDS if c.more != "rest" for p in (c.do, f"{c.do} please")]
+            says += [(p, "") for p in SOUND_TOO]
+            for phrase, label in says:
+                steps = [] if label == "none" else self.plan(phrase)
+                if label == "none" or len(steps) == 1:
+                    act = (steps[0].action, tuple(sorted(steps[0].args.items()))) if steps else None
+                    self._sounds.append((sound(key(phrase)), act, phrase))
+        best: dict = {}
+        for said, act, phrase in self._sounds:
+            if abs(len(said) - len(heard)) <= 3:
+                r = difflib.SequenceMatcher(None, heard, said, autojunk=False).ratio()
+                if r > best.get(act, (0.0, ""))[0]:
+                    best[act] = (r, phrase)
+        order = sorted(((r, p, act) for act, (r, p) in best.items()), key=lambda x: -x[0])
+        if not order or order[0][0] < ALIKE_AT or order[0][2] is None or len(order) > 1 and order[0][0] - order[1][0] < 0.04:
+            return None
+        return order[0][1]
+
+    def guess(self, text: str) -> tuple[Optional[str], float]:
+        t = rules.loosen(rules.normalize(text))
+        if len(t.split()) > 14:
+            return None, 0.0
+        label, p = self.model.guess(t)
+        return (None, p) if label == "none" else (label, p)

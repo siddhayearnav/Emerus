@@ -1,0 +1,2019 @@
+# add_deadline title=physics assignment
+add a deadline for physics assignment due friday
+physics assignment is due friday
+my physics assignment is due on friday
+my physics assignment is due friday at 5 pm
+physics assignment due friday
+physics assignment due by friday
+I have a physics assignment due friday
+I've got a physics assignment due on friday
+I have to submit my physics assignment by friday
+I need to submit the physics assignment by friday
+I need to turn in my physics assignment by friday
+I have to finish my physics assignment by friday
+add deadline physics assignment friday
+new deadline physics assignment friday
+set a deadline for physics assignment on friday
+track my physics assignment due friday
+the deadline for my physics assignment is friday
+the deadline for physics assignment is on friday
+deadline for physics assignment is friday
+physics assignment deadline friday
+put down physics assignment due friday
+note that my physics assignment is due friday
+the physics assignment has to be submitted by friday
+
+# add_deadline title=math project
+my math project is due next friday
+math project is due tomorrow at 5 pm
+i have a math project due on monday
+i gotta submit my math project by monday
+i have to hand in my math project on monday
+add my math project due monday
+add a deadline for my math project on monday
+add math project to my deadlines due monday
+math project due monday 11:59 pm
+the math project is due this friday
+submission for math project is on monday
+i need to finish my math project by tomorrow
+remember that my math project is due monday
+set deadline for math project monday
+
+# add_deadline title=history essay
+history essay due friday
+i have a history essay due friday
+the history essay is due on friday at 5 pm
+add a deadline history essay friday
+my history essay has to be done by friday
+i need to turn in the history essay on friday
+put down my history essay due friday
+new deadline history essay due friday
+history essay deadline is friday
+i've got a history essay due next friday
+
+# close_app name=chrome
+close chrome
+close the chrome app
+close google chrome
+close chrome app
+close chrome for me
+close out chrome
+close out of chrome
+close down chrome
+exit chrome
+exit out of chrome
+quit chrome
+kill chrome
+shut chrome
+shut down chrome
+shut chrome down
+shut off chrome
+turn off chrome
+get rid of chrome
+get out of chrome
+end chrome
+stop chrome
+terminate chrome
+close chrome down
+can you close chrome
+could you close chrome please
+make chrome close
+
+# close_app name=discord
+close discord
+close discord please
+close my discord
+can you close discord for me
+close the discord window
+close up discord
+exit discord
+quit discord
+quit out of discord
+kill the discord app
+shut discord off
+turn discord off
+put away discord
+i want to close discord
+i'm done with discord
+force close discord
+end discord
+discord band karo
+
+# close_app name=whatsapp
+close whatsapp
+quit whatsapp
+exit whatsapp
+shut whatsapp
+shut down whatsapp
+close out of whatsapp
+close whatsapp now
+get rid of whatsapp
+get out of whatsapp
+turn off whatsapp
+kill whatsapp
+close the whatsapp app
+can you close whatsapp please
+stop whatsapp
+whatsapp close
+i don't need whatsapp anymore
+
+# create_reminder text=call mom
+remind me to call mom at 5 pm
+remind me at 5 pm to call mom
+at 5 pm remind me to call mom
+tomorrow at 5 pm remind me to call mom
+don't let me forget to call mom at 5 pm
+do not let me forget to call mom at 5 pm
+make sure I call mom at 5 pm
+make sure I don't forget to call mom at 5 pm
+set a reminder to call mom at 5 pm
+set a reminder for 5 pm to call mom
+set me a reminder to call mom at 5 pm
+put a reminder for 5 pm to call mom
+make a reminder to call mom at 5 pm
+give me a reminder to call mom at 5 pm
+add a reminder for call mom at 5 pm
+I need a reminder to call mom at 5 pm
+I need to call mom at 5 pm remind me
+I have to call mom at 5 pm, remind me
+tell me to call mom at 5 pm
+ping me at 5 pm to call mom
+ping me to call mom at 5 pm
+nudge me to call mom at 5 pm
+notify me at 5 pm to call mom
+alert me at 5 pm to call mom
+give me a heads up at 5 pm to call mom
+can you remind me to call mom at 5 pm please
+could you please remind me to call mom at 5 pm
+hey can you remind me at 5 pm that I have to call mom
+yo remind me to call mom at 5 pm
+remind me I have to call mom at 5 pm
+remind me that I need to call mom at 5 pm
+remember to call mom at 5 pm
+remind me later at 5 pm to call mom
+reminder to call mom at 5 pm
+reminder call mom at 5 pm
+reminder for 5 pm call mom
+new reminder call mom at 5 pm
+I want you to remind me to call mom at 5 pm
+I'd like a reminder to call mom at 5 pm
+schedule a reminder to call mom at 5 pm
+remind me in 20 minutes to call mom
+in 20 minutes remind me to call mom
+after 20 minutes remind me to call mom
+remind me after 20 minutes to call mom
+remind me to call mom after 20 minutes
+remind me every day at 5 pm to call mom
+every day at 5 pm remind me to call mom
+remind me to call mom every monday at 5 pm
+help me remember to call mom at 5 pm
+
+# create_reminder text=Alarm
+set an alarm for 7 am
+set alarm for 7 am
+set the alarm for 7 am
+set my alarm to 7 am
+set an alarm at 7 am
+alarm at 7 am
+alarm for 7 am
+put an alarm for 7 am
+put on an alarm for 7 am
+add an alarm for 7 am
+create an alarm for 7 am
+make an alarm for 7 am
+I need an alarm for 7 am
+give me an alarm at 7 am
+wake me up at 7 am
+wake me at 7 am
+wake me up tomorrow at 7 am
+can you wake me up at 7 am
+I need to wake up at 7 am
+I have to wake up at 7 am tomorrow
+I gotta wake up at 7 am
+I need to be up by 7 am
+get me up at 7 am
+make sure I wake up at 7 am
+make sure I'm up by 7 am
+set a 7 am alarm
+7 am alarm
+set an alarm for 6:30 tomorrow morning
+schedule an alarm for 7 am
+alarm set for 7 am
+set alarm 7 am
+ring me at 7 am
+can you set an alarm for 6 am
+wake me up in the morning at 6
+i need to get up at 6 am
+set an alarm for 6 am every day
+set an alarm to wake me up at 6 am
+set a wake up alarm for 6 am
+alarm 6 am please
+set me an alarm for tomorrow at 6 am
+put an alarm on for 6 am
+wake me up in 20 minutes
+wake me up after 20 minutes
+i have to be up at 6 am tomorrow set an alarm
+set an alarm for 6
+set alarm at half past 6
+make sure i'm awake at 6 am
+set an alarm for 5 30 am
+set an alarm for quarter past 6 am
+wake me at 6 am
+please wake me up tomorrow at 6 am
+alarm for tomorrow 6 am
+can you wake me up at 6 am tomorrow
+set my alarm to 6 am
+i want to wake up at 6 am
+set an alarm for noon
+set a 6 am alarm for tomorrow
+schedule an alarm for 6 am
+
+# create_reminder text=Alarm: timer
+set a timer for 10 minutes
+set a 10 minute timer
+start a timer for 10 minutes
+start a 10 minute timer
+timer for 10 minutes
+10 minute timer
+timer 10 minutes
+put a timer for 10 minutes
+put on a timer for 10 minutes
+give me a 10 minute timer
+create a 10 minute timer
+countdown 10 minutes
+count down from 10 minutes
+start a countdown for 10 minutes
+time me for 10 minutes
+time 10 minutes
+let me know in 10 minutes
+let me know when 10 minutes are up
+tell me when 10 minutes are over
+tell me when 10 minutes have passed
+ping me in 10 minutes
+I need a timer for 10 minutes
+set timer for half an hour
+set a timer for 1 hour
+set an hour timer
+set a timer of 10 minutes
+run a timer for 10 minutes
+can you set a timer for 5 minutes
+set a five minute timer
+set a timer for five minutes please
+start a timer five minutes
+5 minute timer please
+set a 90 second timer
+set a timer for 30 seconds
+timer for an hour and a half
+set a timer for two hours
+give me a timer for 20 minutes
+countdown for 5 minutes
+start counting down 5 minutes
+tell me when five minutes is up
+let me know once 5 minutes are up
+set timer 5 minutes
+set a timer for like 5 minutes
+set a timer for ten minutes
+start a 10 minute countdown
+put a timer on for 10 minutes
+time 10 minutes for me
+can you time me for 10 minutes
+set a one hour timer
+set a 45 second timer
+begin a 10 minute timer
+another timer for 10 minutes
+
+# create_reminder text=water the plants
+yo can you remind me to water the plants at 6 in the evening
+remind me at like 6 pm to water the plants
+i need you to remind me to water the plants tomorrow at 9 am
+please don't let me forget to water the plants tomorrow at 9 am
+set up a reminder to water the plants tomorrow at 9 am
+can you set a reminder for tomorrow 9 am to water the plants
+could you remind me tomorrow morning at 9 to water the plants
+drop me a reminder at 9 am to water the plants
+i keep forgetting to water the plants remind me at 9 am
+remind me to water the plants when it's 9 am
+remind me in an hour to water the plants
+remind me in half an hour to water the plants
+remind me in an hour and a half to water the plants
+in like 20 minutes remind me to water the plants
+remind me 20 minutes from now to water the plants
+remind me to water the plants in a couple of hours
+remind me to water the plants tonight at 9
+remind me every morning at 8 to water the plants
+remind me daily at 8 am to water the plants
+put water the plants on my reminders for 9 am
+i should water the plants at 9 am remind me
+let me know at 9 am to water the plants
+yell at me at 9 am to water the plants
+set a daily reminder to water the plants at 8 am
+
+# create_reminder text=buy milk
+remind me to buy milk at 6
+remind me at 6 pm that i need to buy milk
+hey can you remind me later today at 6 pm to buy milk
+i want you to remind me to buy milk at 6 pm
+would you remind me to buy milk at 6 pm
+make a reminder to buy milk at 6 pm
+make me a reminder for 6 pm to buy milk
+new reminder buy milk 6 pm
+reminder for 6 pm buy milk
+tell me to buy milk at 6 pm
+make sure i remember to buy milk at 6 pm
+remind me on friday at 6 pm to buy milk
+remind me this evening at 6 to buy milk
+remind me every sunday at 6 pm to buy milk
+remind me to buy milk in 45 minutes
+remind me to buy milk after an hour
+remind me to buy milk before 6 pm
+set a reminder buy milk tomorrow 6 pm
+i need to buy milk at 6 pm can you remind me
+
+# daily_brief
+brief me
+give me my brief
+daily brief
+give me the daily brief
+what's my day looking like
+what does my day look like
+how's my day looking
+what do I have today
+what do I have going on today
+what have I got today
+what's on today
+what's on my plate today
+what's on my schedule
+what's on my schedule today
+what's the plan for today
+what's the plan today
+what am I doing today
+what's happening today
+run me through my day
+walk me through my day
+give me a summary of my day
+give me an update
+morning brief
+good morning brief me
+read me my schedule
+do I have anything today
+do I have anything going on today
+anything planned for today
+catch me up
+what's up today
+what's going on today
+tell me about my day
+how does my day look
+what's the agenda for today
+what's my schedule today
+what do i gotta do today
+what do i have to do today
+what's planned for today
+give me the rundown
+start my day
+am i free today
+what's my schedule look like
+what am i supposed to do today
+what's my day like
+give me my daily brief
+what do i have today
+anything today
+what have i got going on today
+
+# delete_deadline
+delete the deadline for physics
+remove the physics deadline
+delete the physics deadline
+cancel the physics deadline
+clear all deadlines
+delete all my deadlines
+get rid of the physics deadline
+I submitted the physics assignment
+I finished the physics assignment
+I'm done with the physics assignment
+mark physics as done
+mark the physics assignment as done
+i turned in the math project
+i already submitted my math project
+i'm finished with the math project
+remove math project from my deadlines
+delete the math project deadline
+the math project is done
+cancel the deadline for math project
+mark math project complete
+i finished my history essay
+i submitted the history essay
+remove the history essay deadline
+delete my history essay deadline
+mark history essay as done
+i've completed the history essay
+history essay is done
+
+# delete_reminder
+delete the reminder to call mom
+cancel my reminder to call mom
+remove the call mom reminder
+delete the call mom reminder
+get rid of the reminder to call mom
+cancel the reminder about calling mom
+clear all my reminders
+delete all reminders
+delete all my reminders
+remove all reminders
+clear my reminders
+delete every reminder
+cancel my alarm
+delete my alarm
+turn off my alarm
+remove the alarm
+cancel the alarm for 7 am
+delete all alarms
+cancel all my alarms
+cancel the timer
+stop the timer
+I don't need the reminder to call mom anymore
+forget the reminder to call mom
+can you delete the reminder to water the plants
+delete my water the plants reminder
+remove the reminder about the plants
+cancel all reminders
+wipe all my reminders
+turn the alarm off
+stop my alarm
+cancel tomorrow's alarm
+get rid of my alarm
+delete the timer
+end the timer
+turn off the timer
+remove all my alarms
+delete my reminder
+cancel the reminder for milk
+cancel my alarm for tomorrow
+get rid of the reminder about milk
+i don't need the milk reminder anymore
+stop the alarm
+remove my alarm
+delete all of my reminders
+cancel my 6 am alarm
+
+# dismiss
+go away
+shut up
+be quiet
+take a break
+good night
+never mind
+nothing
+forget it
+that's all
+no thanks
+stop talking
+bye
+hide
+thanks
+thank you
+okay thanks
+no thank you
+nope
+that's it
+nothing never mind
+you can go
+go away please
+i don't need anything
+i'm good
+hide yourself
+close
+nevermind
+thanks that's all
+that'll be all
+that is all
+cancel
+dismiss
+you're good
+all good
+
+# dnd_off
+turn off do not disturb
+turn off dnd
+dnd off
+do not disturb off
+disable do not disturb
+end do not disturb
+stop do not disturb
+take me off do not disturb
+get me off do not disturb
+turn notifications back on
+turn on notifications
+turn my notifications on
+unmute notifications
+unmute my notifications
+you can disturb me now
+you can notify me again
+let notifications through
+notifications on
+turn do not disturb off
+take off do not disturb
+remove do not disturb
+cancel do not disturb
+i'm back
+start notifying me again
+show notifications again
+allow notifications
+dnd off please
+exit do not disturb
+
+# dnd_on
+do not disturb
+turn on do not disturb
+do not disturb for an hour
+don't disturb me
+don't disturb me for an hour
+don't disturb me for 30 minutes
+enable do not disturb
+put me on do not disturb
+put it on do not disturb
+go on do not disturb
+turn on dnd
+dnd on
+dnd
+dnd for an hour
+do not disturb mode
+do not disturb on
+silence notifications
+silence my notifications
+silence notifications for an hour
+mute notifications
+mute my notifications
+turn off notifications
+turn off my notifications
+no notifications for an hour
+stop the notifications
+stop notifying me
+don't bother me
+don't bother me for an hour
+leave me alone for an hour
+hold my notifications
+hold my reminders
+quiet mode
+put do not disturb on
+turn do not disturb on
+turn on do not disturb for 2 hours
+do not disturb me for the next hour
+don't notify me for an hour
+no notifications please
+mute all notifications
+stop sending me notifications
+i don't want any notifications
+don't interrupt me
+i'm in a meeting
+silence everything
+go silent
+dnd for 30 mins
+keep quiet for an hour
+do not disturb till 6 pm
+mute my notifications for an hour
+silent mode
+i don't want to be disturbed
+no one bother me
+
+# find_files query=physics notes
+find my physics notes
+find physics notes
+find the physics notes
+look for my physics notes
+search for my physics notes
+search my physics notes
+search my files for physics notes
+search my computer for physics notes
+where are my physics notes
+where's my physics notes
+where did I save my physics notes
+where did I put my physics notes
+where did I keep my physics notes
+locate my physics notes
+look up my physics notes
+can you find my physics notes
+help me find my physics notes
+I can't find my physics notes
+I'm looking for my physics notes
+I need my physics notes
+get me my physics notes
+show me my physics notes
+pull up my physics notes
+open my physics notes
+do I have any physics notes
+
+# find_files query=resume
+find my resume
+where is my resume
+where's my resume at
+where did my resume go
+can you find my resume
+look for my resume
+search for my resume
+find the file called resume
+find a file named resume
+show me my resume
+open my resume
+pull up my resume
+i need my resume
+where did i save my resume
+help me find my resume
+i lost my resume
+which folder is my resume in
+
+# find_files query=biology report
+find my biology report
+where is my biology report
+where's the biology report
+look for my biology report
+search for the biology report
+open my biology report
+show me the biology report
+where did i put my biology report
+where did i save my biology report
+i can't find my biology report
+can you find the biology report for me
+get my biology report
+pull up the biology report
+search my files for biology report
+locate my biology report
+where is the biology report saved
+
+# focus_report
+how much did I focus today
+how much have I focused today
+how long did I focus today
+how much did I study today
+how long have I studied today
+how much did I study this week
+how long did I study last week
+how much did I work this week
+focus stats
+show my focus stats
+show me my focus stats
+my focus stats
+show my stats
+how did I do this week
+how productive was I this week
+how productive was I today
+focus report
+give me my focus report
+how many hours did I focus this week
+how many hours did I study today
+how many pomodoros did I do today
+how much have i worked today
+how much time did i focus this week
+how many hours have i studied this week
+how much did i lock in today
+how long was i locked in today
+what are my focus stats
+how's my focus this week
+how much did i get done this week
+show me my stats for this week
+how long did i study today
+how much did i study this week
+how long have i been focused today
+how many pomodoros did i do today
+what's my study time this week
+how many hours did i focus this week
+
+# followup_cancel
+cancel it
+cancel that
+delete that
+delete it
+scrap that
+undo that
+undo
+cancel that reminder
+delete that reminder
+remove that one
+forget about it
+forget that
+take that back
+actually cancel that
+cancel that one
+don't do that
+no cancel it
+remove it
+delete that one
+actually never mind cancel it
+scrap it
+
+# followup_move
+move that to 6 pm
+change that to 6 pm
+make it 6 pm
+make that 6 pm instead
+actually make it 6 pm
+push it back an hour
+push that by an hour
+push it to 6 pm
+delay it by an hour
+delay that by 10 minutes
+postpone it to tomorrow
+postpone that by an hour
+reschedule it to 6 pm
+move it an hour later
+move it an hour earlier
+an hour later
+do it an hour later
+change the time to 6 pm
+no make it 6 pm
+shift it to 6 pm
+set it to 6 pm instead
+move the reminder to 6 pm
+change the reminder to 6 pm
+actually make that 7
+actually change it to 7 pm
+no 7 pm instead
+make it an hour later
+make it half an hour later
+can you move it to tomorrow
+push it to tomorrow
+push it back by 15 minutes
+move it up an hour
+do it at 7 pm instead
+change it to 7 pm please
+reschedule that for tomorrow
+bump it to 7 pm
+postpone it by 30 minutes
+delay it 10 minutes
+change that to 8
+make it 8 pm
+make it 8 pm instead
+move that to friday
+can we do 8 pm instead
+push that back an hour
+move it to tomorrow morning
+set it to 8 pm instead
+make it 10 minutes earlier
+
+# get_time
+what time is it
+what's the time
+what is the time
+what time is it right now
+what's the time right now
+tell me the time
+can you tell me the time
+time please
+time
+do you know what time it is
+do you know the time
+current time
+what's the current time
+what is the time now
+check the time
+give me the time
+what time we at
+yo what time is it
+what time is it now
+what's the time now
+got the time
+tell me what time it is
+what is the current time
+what's the time bro
+do you have the time
+
+# get_time what=date
+what day is it
+what's the date
+what's today's date
+what's the date today
+what day is it today
+what is today's date
+what date is it
+tell me the date
+what's the day today
+which day is it today
+today's date
+what's the date today please
+what day is today
+which date is it today
+
+# help
+help
+help me
+what can you do
+what all can you do
+what do you do
+what can I say
+what can I ask you
+what can I ask
+what are your features
+what commands do you have
+what are your commands
+show me your commands
+how do I use you
+how does this work
+what are you capable of
+tell me what you can do
+who are you
+what else can you do
+list your features
+what are the things you can do
+what stuff can you do
+what else can i say
+what can you help me with
+can you help me
+how do i use this
+give me some examples
+show me what you can do
+what features do you have
+what are you
+how can you help me
+tell me your features
+
+# island_hide
+hide the island
+hide the music island
+hide music island
+hide the music player
+hide the player
+hide the music bar
+hide that music thing
+hide the floating player
+close the music island
+close the island
+get rid of the island
+remove the island
+remove the music player
+take the island away
+put the island away
+minimize the music player
+minimize the island
+make the island go away
+turn off the island
+turn off the music island
+i don't want to see the island
+hide the island please
+hide the music widget
+can you hide the music island
+get the island out of the way
+close the music player
+hide the spotify island
+hide spotify player
+remove the music island
+the island is in the way
+get rid of that music bar
+hide the thing at the top
+i don't want the island
+
+# island_show
+show the island
+show the music island
+show music island
+show the music player
+show me the music player
+show the player
+bring back the island
+bring the island back
+bring back the music player
+open the music player
+open the island
+unhide the island
+unhide the music player
+where did the island go
+where is the music player
+turn on the island
+turn on the music island
+put the island back
+show the island please
+can you show the music island
+bring the music island back
+i want the island back
+show the spotify island
+where's the island
+unhide the music island
+show the island again
+open the music island
+
+# list_deadlines
+what's due
+what's due this week
+what's due today
+what is due tomorrow
+what do I have due
+what do I have due this week
+anything due today
+anything due this week
+is anything due tomorrow
+do I have anything due
+do I have any deadlines
+show my deadlines
+show me my deadlines
+list deadlines
+list my deadlines
+my deadlines
+deadlines
+what are my deadlines
+any upcoming deadlines
+what deadlines are coming up
+when is my next deadline
+what's my next deadline
+what assignments do I have
+what assignments are due this week
+do I have any assignments due
+what do I need to submit this week
+what do I have to submit
+tell me my deadlines
+check my deadlines
+what homework do I have
+what's due next
+what's due soon
+is there anything due this week
+do i have anything due tomorrow
+what do i have due soon
+which assignments are due
+got any deadlines
+what's my closest deadline
+how many deadlines do i have
+what's coming up
+show upcoming deadlines
+do i have any homework due
+what submissions do i have
+when is my physics assignment due
+what assignments do i have
+what do i have due this week
+what do i have to submit this week
+what are my upcoming deadlines
+any deadlines coming up
+is there anything due tomorrow
+when's my next deadline
+which deadlines are left
+
+# list_reminders
+what are my reminders
+what reminders do I have
+show me my reminders
+show my reminders
+list my reminders
+read me my reminders
+read out my reminders
+do I have any reminders
+any reminders for today
+any reminders today
+what do I have to remember today
+what did I ask you to remind me
+what have I asked you to remind me about
+tell me my reminders
+check my reminders
+let me see my reminders
+what's on my reminder list
+give me my reminders
+what reminders are coming up
+are there any reminders
+what are my alarms
+what alarms do I have
+show my alarms
+do I have any alarms set
+list my alarms
+when is my alarm
+what time is my alarm
+what alarms are set
+is there an alarm set
+my reminders
+reminders
+open my reminders
+what do i need to be reminded of
+do i have reminders today
+show all reminders
+what have i set reminders for
+what's in my reminders
+read my reminders out loud
+have i got any reminders
+which reminders are set
+got any reminders for me
+what are my reminders for tomorrow
+can i see my reminders
+what alarms have i set
+did i set an alarm
+is my alarm set
+do i have an alarm for tomorrow
+do i have any reminders for tomorrow
+show me all my reminders
+what reminders have i got
+list all my reminders please
+how many reminders do i have
+what did i ask you to remind me about
+anything on my reminders
+what alarms do i have set
+
+# list_routines
+what routines do I have
+show my routines
+list my routines
+list routines
+my routines
+what are my routines
+show me my routines
+do I have any routines
+tell me my routines
+what routines are there
+what are the routines
+list my routines please
+show routines
+which routines do i have
+what routines do i have
+which routines are there
+
+# lockin_off
+unlock
+unlock me
+end lock in
+stop lock in
+stop lock in mode
+end lock in mode
+turn off lock in
+turn off lock in mode
+exit lock in mode
+exit lock in
+disable lock in mode
+leave lock in mode
+get me out of lock in
+get me out of lock in mode
+turn off focus mode
+stop focus mode
+end focus mode
+I'm done locking in
+I'm done focusing
+I'm done studying
+I'm done working
+stop focusing
+let me out
+break me out
+lock in mode off
+i'm done
+i'm done with work
+stop locking in
+stop the lock in
+unlock please
+finish lock in
+quit lock in mode
+i'm finished
+come out of lock in mode
+lock out
+end the focus
+i want to unlock
+turn lock in off
+turn off lock in please
+exit focus mode
+i'm done studying
+let me out of lock in
+deactivate lock in mode
+lock in off
+get me out of this
+
+# lockin_on
+lock in
+lock me in
+let's lock in
+let me lock in
+time to lock in
+I need to lock in
+I wanna lock in
+start lock in mode
+start lock in
+turn on lock in
+turn on lock in mode
+enable lock in mode
+activate lock in mode
+go into lock in mode
+lock in mode
+lock in mode on
+lock in for an hour
+lock me in for 2 hours
+lock in for the next 30 minutes
+lock in for 45 minutes
+lock in for an hour and a half
+turn on focus mode
+start focus mode
+focus mode
+focus mode on
+I need to focus
+help me focus
+let me focus
+grind time
+let's start studying
+time to study
+time to grind
+block distractions
+block all distractions
+start deep work
+lock in please
+yo lock me in
+let's lock in for 2 hours
+i'm gonna lock in
+i'm locking in
+i'm about to study
+i have to study now
+i need to study for an hour
+put me in lock in mode
+switch to focus mode
+start locking in
+lock in for half an hour
+lock in for 90 minutes
+lock in till 5 pm
+help me concentrate
+i need to concentrate
+i need to get work done
+get me in the zone
+block instagram
+lock in now
+i wanna lock in
+i need to lock in for an hour
+let's lock in until 6 pm
+enter lock in mode
+activate focus mode
+let's get to work
+let's get some work done
+block all the distracting apps
+i need to focus right now
+study mode
+
+# music_next
+next
+next song
+next track
+next one
+skip
+skip it
+skip this
+skip song
+skip this song
+skip this track
+skip that
+skip the song
+play the next song
+play next
+play the next one
+go to the next song
+go to next song
+change the song
+change song
+change this song
+switch the song
+another song
+play another song
+play something else
+play a different song
+I don't like this song
+this song sucks skip it
+not this one
+put on the next song
+next please
+next song please
+can you skip this
+can you skip this song
+skip to the next song
+skip to the next track
+skip ahead
+play another one
+change the track
+put something else on
+play a different one
+nah skip
+i hate this song
+i'm bored of this song
+i don't like this one
+not this song
+
+# music_pause
+pause
+pause it
+pause this
+pause that
+pause the song
+pause the music
+pause music
+pause spotify
+pause the track
+pause playback
+pause for a second
+pause for a bit
+hold on pause the music
+can you pause it
+hold the music
+stop it for a second
+pause the music please
+can you pause the song
+pause it for a second
+pause it real quick
+stop the music for a second
+pause the audio
+hold up pause the music
+mute the music
+pause this song
+pause for a minute
+
+# music_play query=drake
+play drake
+play some drake
+play drake songs
+play songs by drake
+play some songs by drake
+play music by drake
+play some music by drake
+play some drake songs
+play a drake song
+play a song by drake
+play something by drake
+play anything by drake
+play drake on spotify
+play drake from spotify
+play me some drake
+play me drake
+put on drake
+put on some drake
+put some drake on
+put drake on
+throw on some drake
+start playing drake
+I want to listen to drake
+I wanna listen to drake
+I wanna hear drake
+I want to hear some drake
+let me hear some drake
+let's listen to drake
+listen to drake
+let's hear some drake
+can you play drake
+can you play some drake for me
+could you play some drake please
+can we listen to drake
+give me some drake
+give me drake
+hit me with some drake
+play the artist drake
+play artist drake
+play drake's songs
+play drake's music
+play drake music
+shuffle drake
+shuffle some drake
+bump some drake
+blast some drake
+blast drake
+play drake for me
+queue up some drake
+get some drake going
+get some drake playing
+get drake on
+spotify play drake
+on spotify play drake
+open spotify and play drake
+open spotify play drake
+go to spotify and play drake
+search drake on spotify
+search for drake on spotify
+find drake on spotify
+look up drake on spotify
+I feel like listening to drake
+I'm in the mood for drake
+I'm in the mood for some drake
+how about some drake
+
+# music_play query=blinding lights
+play blinding lights
+play the song blinding lights
+play a song called blinding lights
+play the track blinding lights
+play the song called blinding lights
+play blinding lights on spotify
+put on blinding lights
+put blinding lights on
+can you play blinding lights
+play that song blinding lights
+play me blinding lights
+I want to hear blinding lights
+play blinding lights song
+
+# music_play query=music
+play music
+play some music
+play a song
+play something
+play anything
+play songs
+play some songs
+play some tunes
+put on some music
+put on a song
+put some music on
+put music on
+turn on some music
+turn on the music
+start the music
+start some music
+play music on spotify
+play something on spotify
+play some music on spotify
+I want to listen to music
+I want to listen to some music
+I wanna hear some music
+let's hear some music
+let's play some music
+music please
+give me some music
+play a random song
+play something good
+play my music
+get some music going
+play some songs please
+can you play something
+can you play some music
+play me something
+play me a song
+play some random music
+play whatever
+play some good music
+let's listen to some music
+let's listen to music
+open spotify and play something
+open spotify and play some music
+start playing music
+start playing something
+i want music
+gimme some music
+play a song for me
+gaana chalao
+i want to listen to music
+i want to listen to some music
+open spotify and play music
+play any song
+turn the music on
+drop a song
+
+# music_play query=arijit singh
+play arijit singh
+play me some arijit singh
+can you play some arijit singh songs
+play the latest arijit singh songs
+play arijit singh hits
+play all arijit singh songs
+play arijit singh's latest song
+play arijit singh radio
+play arijit singh playlist
+play a random arijit singh song
+play something from arijit singh
+play anything from arijit singh
+play top songs by arijit singh
+play best of arijit singh
+yo play arijit singh
+let's play some arijit singh
+i wanna hear arijit singh
+i want arijit singh
+let me listen to arijit singh
+let me listen to some arijit singh
+put arijit singh on spotify
+open up spotify and play some arijit singh
+open spotify and put on arijit singh
+can you put on some arijit singh
+can you put some arijit singh on
+i'm feeling arijit singh
+some arijit singh please
+start arijit singh
+turn on some arijit singh
+arijit singh songs
+play songs of arijit singh
+play arijit singh ke gaane
+arijit singh chalao
+gaana chalao arijit singh ka
+
+# music_play query=kesariya
+play kesariya
+play kesariya for me
+play the song kesariya please
+can you play that song kesariya
+play kesariya song
+play this song kesariya
+i wanna listen to kesariya
+put kesariya on
+start playing kesariya
+search kesariya on spotify
+play kesariya on spotify please
+play kesariya in spotify
+kesariya chalao
+
+# music_play query=karan aujla
+play karan aujla
+play some karan aujla
+play songs by karan aujla
+play karan aujla songs
+play something by karan aujla
+play music by karan aujla
+put on karan aujla
+put on some karan aujla
+i want to hear karan aujla
+i wanna listen to karan aujla
+let's hear some karan aujla
+can we listen to karan aujla
+play karan aujla on spotify
+open spotify and play karan aujla
+throw on some karan aujla
+bump some karan aujla
+give me some karan aujla
+karan aujla please
+play the best karan aujla songs
+play karan aujla's songs
+play new karan aujla
+play a karan aujla song
+play a song by karan aujla
+play some songs by karan aujla
+play karan aujla music
+play the artist karan aujla
+queue up some karan aujla
+shuffle karan aujla
+play karan aujla for me
+could you play karan aujla
+spotify play karan aujla
+i feel like listening to karan aujla
+hit me with some karan aujla
+
+# music_play query=shape of you
+play shape of you
+play the song shape of you
+play shape of you on spotify
+put on shape of you
+can you play shape of you
+i want to hear shape of you
+play me shape of you
+let me hear shape of you
+open spotify and play shape of you
+listen to shape of you
+
+# music_resume
+resume
+resume the music
+resume the song
+resume music
+resume spotify
+unpause
+unpause it
+unpause the music
+continue
+continue the music
+continue playing
+keep playing
+play it
+play it again
+start playing again
+play the music again
+start the music again
+keep going
+carry on with the music
+put the music back on
+bring the music back
+resume it
+play it back
+continue the song
+start it again
+unpause the song
+play the song again
+can you resume the music
+resume playing
+resume playback
+start playing the music again
+start the music back up
+
+# music_stop
+stop the music
+stop music
+stop the song
+stop playing
+stop playing music
+stop this song
+stop spotify
+stop
+turn off the music
+turn the music off
+turn off the song
+shut off the music
+switch off the music
+kill the music
+cut the music
+cut the song
+end the music
+no more music
+stop playback
+quit playing music
+stop the song please
+stop the tunes
+turn that off
+turn that music off
+can you stop the music
+stop the damn music
+stop the audio
+i don't want music anymore
+enough music
+shut the music off
+turn the song off
+
+# music_volume direction=up
+volume up
+turn it up
+turn up the volume
+turn the volume up
+turn up the music
+turn the music up
+louder
+make it louder
+raise the volume
+increase the volume
+increase volume
+crank it up
+crank up the volume
+bump it up
+bump up the volume
+pump up the volume
+a bit louder
+a little louder
+louder please
+I can't hear it
+I can't hear the music
+it's too quiet
+it's too low
+more volume
+volume higher
+higher volume
+turn it up a little
+turn it up a bit
+turn it up more
+turn up the sound
+a bit more volume
+can you make it louder
+make the music louder
+raise the volume a bit
+i want it louder
+volume up please
+sound up
+put the volume up
+speak louder
+increase the sound
+make it a bit louder
+i can't hear the music
+a little louder please
+pump it up
+
+# music_volume direction=down
+volume down
+turn it down
+turn down the volume
+turn the volume down
+turn down the music
+turn the music down
+quieter
+make it quieter
+lower the volume
+decrease the volume
+decrease volume
+reduce the volume
+lower it
+lower the music
+softer
+make it softer
+a bit quieter
+a little quieter
+too loud
+it's too loud
+this is too loud
+the music is too loud
+less volume
+volume lower
+bring the volume down
+bring it down a bit
+tone it down
+turn it down a little
+turn it down a bit
+turn down the sound
+can you turn it down
+make the music quieter
+lower the volume a bit
+i want it quieter
+volume down please
+sound down
+put the volume down
+reduce the sound
+it's a bit loud
+that's loud
+lower the volume please
+not so loud
+make it a bit quieter
+a little quieter please
+turn it down a notch
+
+# open_app name=chrome
+open chrome
+open up chrome
+open google chrome
+launch chrome
+start chrome
+start up chrome
+run chrome
+open the chrome app
+open chrome app
+open the app chrome
+open chrome for me
+can you open chrome
+could you open up chrome
+go to chrome
+bring up chrome
+pull up chrome
+fire up chrome
+boot up chrome
+load chrome
+load up chrome
+get chrome open
+get chrome up
+I want to open chrome
+I need chrome
+show me chrome
+take me to chrome
+turn on chrome
+hop on chrome
+
+# open_app name=discord
+open discord
+open discord please
+can you open discord for me
+yo open discord
+open up discord for me
+launch discord
+start discord
+start up discord
+run discord
+pull up discord
+bring discord up
+get discord up
+open my discord
+i wanna open discord
+i want to use discord
+let me see discord
+jump to discord
+go on discord
+discord open karo
+discord kholo
+
+# open_app name=whatsapp
+open whatsapp
+launch whatsapp
+open the whatsapp app
+start whatsapp for me
+can you launch whatsapp
+could you please open whatsapp
+i need to open whatsapp
+go to whatsapp
+take me to whatsapp
+bring up whatsapp
+show whatsapp
+show me whatsapp
+check whatsapp
+put whatsapp on the screen
+hey open whatsapp real quick
+let's open whatsapp
+get me whatsapp
+
+# pause_listening
+stop listening
+stop listening to me
+pause listening
+turn off the mic
+turn off the microphone
+turn the mic off
+turn your mic off
+mute the mic
+mute yourself
+mute your mic
+mic off
+go to sleep
+sleep
+you can stop listening
+don't listen
+don't listen to me
+switch off the mic
+can you stop listening
+stop listening now
+turn off your microphone
+mute your microphone
+mic off please
+turn the microphone off
+switch the mic off
+disable the mic
+go to sleep now
+turn off your mic
+
+# pomodoro_skip
+skip the break
+skip break
+skip this break
+skip this round
+skip the round
+skip my break
+I don't need a break
+no break
+end the break
+skip to the next round
+let's skip the break
+skip the break please
+i wanna skip the break
+i don't want a break
+skip to the next session
+finish the break
+skip the pomodoro break
+end the break early
+
+# pomodoro_start
+start a pomodoro
+start pomodoro
+start the pomodoro timer
+start a pomodoro timer
+start a 25 minute pomodoro
+start a pomodoro for 50 minutes
+start a focus session
+start a focus timer
+begin a pomodoro
+let's do a pomodoro
+do a pomodoro
+pomodoro
+run a pomodoro
+I want to do a pomodoro
+start a study session
+start a study timer
+start a work session
+start a 50 minute focus session
+start a 25 minute study session
+begin a study session
+can you start a pomodoro
+start a pomodoro for 25 minutes
+start a pomodoro with 4 rounds
+start 4 pomodoros
+kick off a pomodoro
+i need a pomodoro
+pomodoro time
+start a 30 minute study session
+let's do a study session
+start focus timer
+start a pomodoro session
+begin pomodoro
+set a pomodoro timer
+do a 45 minute study session
+start studying with pomodoro
+
+# pomodoro_status
+how much time is left
+how much time is left on the pomodoro
+how long is left
+how much longer
+how long until my break
+when is my break
+when's my break
+when is the next break
+how much time do I have left
+how many minutes left
+time left
+how long do I have left
+what round am I on
+which round is this
+how much time left
+how much time is remaining
+how long till my break
+how much longer till the break
+how many rounds left
+how much time is left in the session
+how far into the pomodoro am i
+am i on a break
+what round am i on
+
+# pomodoro_stop
+stop the pomodoro
+stop pomodoro
+cancel the pomodoro
+end the pomodoro
+end the focus session
+stop the focus timer
+quit the pomodoro
+turn off the pomodoro
+end the study session
+stop the study session
+I'm done with the pomodoro
+stop the study timer
+stop the pomodoro timer
+cancel pomodoro
+end my pomodoro
+end this pomodoro
+i want to stop the pomodoro
+finish the pomodoro
+stop my study session
+stop the focus session
+i'm done with this pomodoro
+
+# snooze
+snooze
+snooze it
+snooze that
+snooze for 5 minutes
+snooze it for 10 minutes
+snooze the alarm
+snooze this for 5 minutes
+5 more minutes
+five more minutes
+give me 5 more minutes
+remind me again in 10 minutes
+remind me again later
+not now remind me again in 10 minutes
+ask me again in 10 minutes
+snooze for ten minutes
+snooze 10 minutes
+snooze please
+can you snooze that for half an hour
+remind me again in half an hour
+remind me later
+ten more minutes
+snooze this
+snooze till later
+hit snooze
+give me ten more minutes
+snooze for 15 minutes
+snooze it for five minutes
+
+# start_dictation
+start dictation
+start dictating
+take a note
+take notes
+take some notes
+take a quick note
+take this down
+write this down
+note this down
+note this
+jot this down
+let me take a note
+make a note
+make a quick note
+write a note
+write a note for me
+I want to write something down
+I want to take notes
+open the notepad to dictate
+open the dictation pad
+open dictation
+type what I say
+write what I say
+start brainstorming
+let's brainstorm
+brainstorm
+I have an idea write it down
+start note taking
+start taking notes
+listen and type
+can you take a note
+can you write this down
+write this down for me
+take a note for me
+i want to dictate
+let me dictate
+start voice typing
+write down what i'm saying
+i need to write something down
+let me write something
+i got an idea
+note something down
+start writing
+type for me
+i want to brainstorm
+open the notepad so i can talk
+i want to make a note
+dictation mode
+
+# screenshot
+clip that
+clip this
+clip it
+click that
+clip that for me
+flip that
+take a screenshot
+take a screenshot of this
+take a screenshot of my screen
+take screenshot
+can you take a screenshot
+screenshot
+screenshot this
+screenshot that
+grab a screenshot
+get a screenshot
+take an ss
+take a ss
+ss
+capture the screen
+capture my screen
+capture this
+take a picture of my screen
+take a photo of the screen
+snap this
+take a screen shot
+screen grab
+save a screenshot
+i need a screenshot
+take a clip
+yo clip that
+
+# sort_files folder=downloads
+clean up my downloads
+sort my downloads
+organize my downloads folder
+tidy up the downloads folder
+can you clean my downloads
+sort out my downloads for me
+organise my downloads by type
+sort the files in my downloads
+clean up the stuff in my downloads folder
+sort my downloads into folders
+declutter my downloads
+my downloads folder is a mess
+put everything in my downloads into folders
+arrange my downloads folder
+
+# sort_files folder=desktop
+clean up my desktop
+clean my desktop
+organize my desktop
+my desktop is a mess
+tidy my desktop up
+sort all the files on my desktop
+can you organize the files on my desktop
+clean up my desktop screen
+
+# sort_files how=month
+sort my downloads by month
+organize my documents by date
+
+# move_files to=documents
+move the pdfs from downloads to documents
+move all my pdfs to documents
+put the word files from my downloads in my documents folder
+move the spreadsheets in downloads to documents
+can you move the pdfs in my downloads to my documents
+
+# move_files to=pictures
+move my screenshots to pictures
+move all the photos from my desktop to the pictures folder
+move the pictures in my downloads to pictures
+send the screenshots from my desktop to my pictures folder
+
+# move_files into=school
+put my pdfs in a folder called school
+move the pdfs from downloads into a new folder called school
+move the slides on my desktop to the school folder
+
+# files_back
+put them back
+put the files back
+put my files back where they were
+undo the move
+undo the sorting
+put everything back
+move them back
+
+# calendar_list range=today
+what's on my calendar
+what's on my calendar today
+what is on my google calendar
+check my calendar
+show me my calendar
+read my calendar
+do I have any meetings today
+what meetings do I have today
+do I have any events today
+any appointments today
+# calendar_list when_text=tomorrow
+what's on my calendar tomorrow
+what's on my calendar for tomorrow
+do I have any meetings tomorrow
+what meetings do I have tomorrow
+# calendar_list range=week
+what's on my calendar this week
+what meetings do I have this week
+# calendar_list range=next
+what's my next meeting
+when is my next meeting
+when's my next appointment
+# calendar_add
+add lunch with Sam to my calendar tomorrow at 1 pm
+can you put lunch with Sam on my google calendar tomorrow at 1 pm
+schedule a meeting with Sam tomorrow at 1 pm
+create an event called lunch with Sam tomorrow at 1 pm
+book an appointment on Friday at 3 pm
+
+# screen_switch name=chrome
+switch to chrome
+switch over to chrome
+
+# screen_switch name=whatsapp
+switch to whatsapp
+switch back to whatsapp
+
+# screen_switch name=discord
+switch over to discord

@@ -1,0 +1,52 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Node
+node_modules/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*token*.json
+*credentials*.json
+
+# Personal data Emerus saves (normally in %USERPROFILE%\.emerus, never here)
+*.db
+*.db-*
+*.sqlite*
+*.npz
+*.ics
+my_commands.json
+
+# Speech models: scripts/setup.ps1 downloads them
+models/*
+!models/README.md
+
+# Recordings that aren't shared (see "Running the tests" in the README)
+emerus/ui/barks/
+
+# Backups, old screenshots, logs and local notes
+_backup*/
+_test-*
+*.tgz
+*.zip
+*.log
+screenshots/
+CLAUDE.md
+.claude/
+
+# Editors and Windows
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
