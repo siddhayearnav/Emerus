@@ -52,7 +52,7 @@ Microphone ──> [RAM] wake word check (openWakeWord, on your PC)
 | The reminder you just made (for "move that", "cancel it") | Its id only, in memory, for 5 minutes. Never written to disk | |
 | Focus sessions (optional Pomodoro) | Start time, end time and length of each finished pomodoro round and of lock-ins you started. No window titles, apps or sites. Removed after 120 days, or with "Delete focus history" | `emerus.db` |
 | Pomodoro state | The current round and when it ends, so a timer survives a restart | `emerus.db` (settings) |
-| Use other apps (optional) | The apps you said yes to, and the details you typed in for forms (such as name and email). What Emerus reads in an app is kept in memory for that request; numbered buttons for 2 minutes | `emerus.db` (settings) |
+| Use other apps (optional) | The apps you said yes to, and the details and saved info you typed in for forms (such as name, email or your GitHub link). What Emerus reads in an app is kept in memory for that request; numbered buttons for 2 minutes | `emerus.db` (settings) |
 | Words it misheard | Only when you correct Emerus ("No, I said lock in") or answer yes to "Did you mean …?". It keeps those few misheard words and the command they stood for, at most 40, never for deleting, closing or anything with words of your own. Say "forget what you learned" to erase them | `emerus.db` (settings) |
 | Names to spell your way (optional) | The names you typed in Settings, so Emerus spells them your way. Only used on this PC | `emerus.db` (settings) |
 | Your own phrases (optional) | The words you typed on the Commands page | `emerus.db` (settings) |
@@ -92,6 +92,10 @@ This is the one feature that lets another device talk to Emerus. When you switch
 ### Screenshots (only when you ask)
 
 When you say "clip that" or "take a screenshot", Emerus takes one picture of the screen your mouse is on. It saves it as a PNG in Pictures > Screenshots and puts it on the clipboard. It shows whatever is on that screen, private things included, and stays until you delete it. Emerus doesn't look at it or send it anywhere, but if your Pictures folder syncs with OneDrive, OneDrive uploads it.
+
+### Screen recordings (only when you ask)
+
+When you say "record my screen", Emerus records the screen your mouse is on until you stop it. A black pill with a red dot and the time stays on screen for as long as it records. Laptop sound and your microphone are off until you switch them on, in Settings, on the pill or by asking ("with my mic"). While a switch is off, the recording doesn't open that device. The pill shows which of the two are being recorded. Settings decides what each new recording starts with; the pill and your voice change only the recording that's running. The microphone switch is separate from "Microphone access" on the Privacy page, so a recording can have your voice in it while Emerus isn't listening for commands. The video is saved as an MP4 in Videos > Screen Recordings and has whatever was on that screen and in the sound you switched on, private things included, until you delete it. Emerus doesn't look at it or send it anywhere. Only your own words can start a recording, not the language model.
 
 ### Spotify (on, with a switch in Features)
 
@@ -173,7 +177,7 @@ You asked for these, so they exist, but they go beyond "only reminders and music
   - Never into boxes marked as passwords, or named like a card number, PIN or one-time code.
   - Buttons whose names suggest sending, deleting, buying, submitting and the like need a yes, and so do buttons without a name, and Enter or Delete where they could do that. This goes by the button's name, so **a badly named button could do more than it says**. Many apps also show a Delete right next to a harmless button, and Emerus can mishear, so keep an eye on what it clicks.
   - Only your own words count. The language model can't suggest these actions, and text on the screen is never treated as a request.
-  - Form details are stored unencrypted, like your reminders. Emerus fills them in only when you say so, in the app in front, and never submits.
+  - Form details and saved info are stored unencrypted, like your reminders. Emerus refuses to save anything named like a password, card, code or ID number, and shows saved info on screen without reading it aloud. Emerus fills them in only when you say so, in the app in front, and never submits.
 - **Dictation pad: writing files.** Voice saving writes a .txt file only into a folder on your approved list (default Documents and Desktop), only after reading back the full path and hearing "yes", and never over an existing file unless you say "replace". The file name is cleaned (letters, numbers, spaces, dashes) so it can't point to another folder. The Save as… button uses the normal Windows save dialog, where you choose any location yourself.
 - **Dictation pad: the microphone.** While dictating, the mic stays open between phrases (it closes while each phrase is transcribed), so the microphone button stays green. Turning the mic off, Stop, closing the pad, or "stop dictation" ends it.
 - **Do not disturb** only holds Emerus's own notifications. It doesn't change Windows settings.

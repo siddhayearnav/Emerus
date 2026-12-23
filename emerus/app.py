@@ -193,13 +193,18 @@ def main(argv: list[str] | None = None) -> int:
     message_apps = {"whatsapp": WhatsApp()} if sys.platform == "win32" else {}
     composer = Composer(mailer, settings.get, settings.set, chats=message_apps.get)
 
+    from emerus import screen_recorder, screen_sound
+    from emerus.ui.record_pill import RecordPill
+
+    recorder = screen_recorder.ScreenRecorder()
     engine = Engine(db, music=music, llm=llm, setting=settings.get, set_setting=settings.set,
                     plugins=plugins, search=search_index,
                     understanding=Understanding(user_file=paths.data_dir() / "my_commands.json", mine=mine),
                     spotify=Spotify(note=paths.data_dir() / "last_song_request.json"), closer=AppCloser(),
                     files=FileSorter(paths.data_dir() / "last_file_move.json"),
                     calendar=calendar,
-                    control=Control(), composer=composer)
+                    control=Control(), composer=composer, recording=lambda: recorder.on,
+                    recorded=lambda: recorder.sound)
     stt.artists = engine.understanding.artists  # names to listen for after "play"
     if llm_error:
         engine.llm_status = llm_error
@@ -609,6 +614,59 @@ def main(argv: list[str] | None = None) -> int:
 
     pipeline.action_after.connect(on_screenshot)
 
+    # ---- "record my screen"
+    def show_recording(path=None):
+        path = path or screen_recorder.latest(screen_recorder.folder())
+        if path is None or not path.exists():
+            popup.show_reply("I don't see any recordings yet. Say “record my screen” to make one.")
+        else:
+            filesearch.open_file(str(path), True)  # its folder, with the video selected
+
+    def on_record(after):
+        what, _, sound = after.partition(":")
+        changes = [(x[1:], x[0] == "+") for x in sound.split(",") if x]  # "+mic,-laptop"
+        if what == "record_start" and not recorder.on:
+            on = {name for name, key in ((screen_sound.LAPTOP, "record_laptop_sound"), (screen_sound.MIC, "record_mic")) if settings.get(key)}
+            for name, add in changes:
+                (on.add if add else on.discard)(name)
+            popup.hide()
+            screen_recorder.keep_out_of_video(popup)
+            try:
+                recorder.start(screen_recorder.screen_under_mouse(), screen_recorder.folder(), now_local(), on, settings.get("input_device"))
+                pill.show_sound(recorder.sound)
+                pill.starting()
+            except OSError as e:
+                recording_over(f"I couldn't record: {e}.")
+        elif what == "record_stop" and recorder.on:
+            pill.saving()
+            recorder.stop()
+        elif what == "record_sound":
+            for name, add in changes:
+                recorder.switch(name, add)
+        elif what == "record_show":
+            show_recording()
+
+    def recording_over(say, pill_too=True):
+        screen_recorder.keep_out_of_video(popup, False)
+        if pill_too:
+            pill.over()
+        show_popup(focus=False)
+        popup.show_reply(say)
+
+    def recording_saved(path, seconds, why):
+        pill.saved(path, seconds)
+        ended = f"The recording stopped because {why}. " if why else ""
+        recording_over(f"{ended}Recording saved in {path.parent.parent.name} > {path.parent.name}.", pill_too=False)
+
+    pill = RecordPill(lambda: recorder.seconds, lambda: on_record("record_stop"), show_recording, recorder.switch)
+    recorder.started.connect(pill.recording)
+    recorder.saved.connect(recording_saved)
+    recorder.sound_changed.connect(lambda: pill.show_sound(recorder.sound))
+    recorder.lost.connect(lambda name: (show_popup(focus=False), popup.show_reply(
+        f"I couldn't record {screen_sound.NAMES[name]}, so I switched it off. The recording goes on.")))
+    recorder.failed.connect(lambda why: recording_over(f"I couldn't record: {why}."))
+    pipeline.action_after.connect(on_record)
+
     # ---- while the popup shows, you can just talk
     class Showing(QObject):
         def eventFilter(self, _popup, event):  # noqa: N802
@@ -799,6 +857,8 @@ def main(argv: list[str] | None = None) -> int:
     pipeline.replied.connect(lambda _t: QTimer.singleShot(0, check_due))
 
     def shutdown():
+        recorder.close()  # finishes the video first
+        pill.hide()
         index_job["stop"] = True
         index_timer.stop()
         calendar_timer.stop()

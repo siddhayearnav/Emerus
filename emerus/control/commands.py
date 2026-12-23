@@ -9,6 +9,7 @@ from emerus.assistant.actions import Intent
 
 _KIND = r"(?:button|link|tab|icon|option|check ?box|menu item|menu|item|result|email|message|chat|channel|row|picture|image|video)"
 _FIELD = r"(?:text ?box|search ?box|box|field|search ?bar|address ?bar|bar|input|area)"
+_SAVED = r"(?!(?:and|the)\b)[\w'’-]+(?: (?!(?:and|then|in|into|here|there|for|as)\b)[\w'’-]+){0,3}"  # what you call it
 _THE = r"(?:(?:the|my|this|that|a|an)\s+)?"
 ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10, "last": -1}
 _ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
@@ -98,8 +99,15 @@ def match(text: str, is_app: Callable[[str], bool] = lambda _n: False) -> Option
     if re.fullmatch(r"(?:hide|remove|turn off|clear|get rid of) (?:the )?(?:click )?(?:numbers|labels)", t, re.I):
         return Intent("screen_marks", {"off": True})
     # ---- forms
-    if re.fullmatch(r"(?:help me )?(?:fill|complete)(?: in| out| up)? (?:this|the|that|my)(?: whole)? (?:form|application|survey|details|page)(?: in| out)?(?: for me| with my (?:details|info|information))?", t, re.I):
+    if re.fullmatch(r"(?:help me )?(?:fill|complete)(?: in| out| up)? (?:this|the|that|my)(?: whole)? (?:form|application|survey|details|info|information|page)(?: in| out)?(?: for me| with my (?:saved )?(?:details|info|information))?", t, re.I):
         return Intent("screen_fill")
+    # "put my GitHub here", "enter my email", "put my school in the college box": something you saved
+    m = re.fullmatch(rf"(?:put|type|fill|enter|use|insert|write|paste)(?: in)? my (?P<x>{_SAVED})(?: in| down)? (?:here|there|in (?:here|there|(?:this|that|the) (?:one|{_FIELD})))|"
+                     rf"(?:put|fill|enter|use|insert)(?: in)? my (?P<y>{_SAVED}) (?:in|into|in to|for|as) (?:the|this|that) (?P<f>(?:\S+\s+){{1,4}}?{_FIELD})|"
+                     rf"(?:fill in|enter|type in|insert) my (?P<z>{_SAVED})", t, re.I)
+    if m:
+        field = re.sub(r"\s*\b(?:text ?box|box|field|input|area)$", "", m["f"] or "", flags=re.I)
+        return Intent("screen_type", {"mine": m["x"] or m["y"] or m["z"], **({"field": field} if field else {})})
     # ---- moving around
     m = re.fullmatch(r"(?:keep )?scroll(?:ing)?(?: (?P<d>up|down|left|right))?(?: (?:by )?(?P<n>a (?:little|tiny)(?: bit)?|a bit|a lot|way|a page|more|again|some more))?(?: (?P<e>up|down))?", t, re.I)
     if m:

@@ -15,13 +15,14 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Callable, Optional
+from typing import Callable, Collection, Optional
 
 from dataclasses import replace as dc_replace
 
+from emerus import screen_sound
 from emerus.assistant import rules
 from emerus.assistant import apps as applist
-from emerus.assistant import closeapp, dogs, features, filesearch, myphrases, people, pomodoro, recurrence, routines, slang, tidy, wordings
+from emerus.assistant import capture, closeapp, dictation, dogs, features, filesearch, myphrases, people, pomodoro, recurrence, routines, slang, tidy, wordings
 from emerus.assistant.actions import Intent, ValidationError, validate
 from emerus.assistant.llm import LLMUnavailable, OllamaClient
 from emerus.assistant.understand import ACT_AT, ASK_AT, QUESTIONS, Understanding, intent_for
@@ -118,6 +119,8 @@ class Engine(ControlMixin, ComposeMixin):
         calendar=None,  # emerus.calendar.service.CalendarService
         control: Optional[Control] = None,
         composer=None,  # emerus.compose.session.Composer
+        recording: Callable[[], bool] = lambda: False,  # is the screen being recorded?
+        recorded: Callable[[], Collection[str]] = tuple,  # with "laptop" sound, "mic" sound, both or neither?
     ):
         self.db = db
         self.setting = setting  # read feature switches (deadlines, daily brief, ...)
@@ -137,6 +140,8 @@ class Engine(ControlMixin, ComposeMixin):
         self._missed: Optional[tuple[str, datetime]] = None  # words that meant nothing just now, in memory only, in case you correct them
         self.understanding = understanding or Understanding()
         self.understanding.locked_in = lambda: features.lockin_active(self.setting, self.clock())
+        self.recording = self.understanding.recording = recording
+        self.understanding.recorded = recorded
         self.people = people.People()
         self.spotify = spotify
         self.closer = closer
@@ -234,6 +239,10 @@ class Engine(ControlMixin, ComposeMixin):
     def dictation_hint(self) -> str:
         return self._names_hint(False)
 
+    def pad_hint(self) -> str:
+        """The dictation pad's own phrases too. Without them "scratch that" is often written as "crash that"."""
+        return f"{self.dictation_hint()} {dictation.HINT}".strip()
+
     def _names_hint(self, asked: bool) -> str:
         """Names to spell your way: the ones you added, yours from the form details, and people you write to."""
         d = forms.clean(self.setting("my_details"))
@@ -297,11 +306,14 @@ class Engine(ControlMixin, ComposeMixin):
             return True
         steps = self.understanding.plan(text)
         if any(x.action.startswith("screen_") and x.action != "screen_switch" for x in steps):
-            return self.control_on() and not strict
+            theirs = not asked and any(x.action == "screen_fill" or "mine" in x.args for x in steps) and slang.to_someone_else(rules.normalize(text))
+            return self.control_on() and not strict and not theirs
         if self._missed and self._missed[1] >= self.clock() and self._correction(text):
             return True
         if asked and not steps and dogs.meant(rules.normalize(text)):
             return True
+        if len(steps) == 1 and steps[0].action.startswith("record_"):
+            return asked or self.recording() or capture.names_the_screen(text)  # "record this" may be for a friend with a phone
         if not asked and (not wordings.said_to_emerus(text) or slang.to_someone_else(rules.normalize(text))):
             only = steps[0] if len(steps) == 1 else Intent("none")
             query = only.args.get("query", "")
@@ -355,7 +367,7 @@ class Engine(ControlMixin, ComposeMixin):
         if self.understanding.own_command(text) or routines.find(text, self._routines()):
             return True
         steps = self.understanding.plan(text)
-        if any(s.action == "screen_type" for s in steps):
+        if any(s.action == "screen_type" and "mine" not in s.args for s in steps):
             return None  # there may be more words to type
         if any(s.action in COMPOSE for s in steps):
             mail = next((compose_talk.mail(s.args.get("said", "")) for s in steps if s.action == "compose_mail"), None)
@@ -1346,6 +1358,28 @@ class Engine(ControlMixin, ComposeMixin):
     def _do_screenshot(self, intent: Intent, now: datetime) -> Reply:
         return Reply("Taking a screenshot.", speak="", after="screenshot")  # app.py takes it and says how it went
 
+    def _do_record_start(self, intent: Intent, now: datetime) -> Reply:
+        sound = intent.args.get("sound", "")
+        if self.recording() and sound:  # "record with my mic", halfway
+            return self._do_record_sound(intent, now)
+        if self.recording():
+            return Reply("I'm already recording. Say \"stop recording\" when you're done.", speak="Already recording.")
+        return Reply("Recording your screen. Say \"stop recording\" when you're done.", speak="", after=f"record_start:{sound}" if sound else "record_start")
+
+    def _do_record_sound(self, intent: Intent, now: datetime) -> Reply:
+        sound = intent.args["sound"]
+        on = screen_sound.spoken(x[1:] for x in sound.split(",") if x[0] == "+")
+        off = screen_sound.spoken(x[1:] for x in sound.split(",") if x[0] == "-")
+        return Reply(f"Recording {on} too." if "+" in sound else f"Leaving {off} out of the recording.", speak="", after=f"record_sound:{sound}")
+
+    def _do_record_stop(self, intent: Intent, now: datetime) -> Reply:
+        if not self.recording():
+            return Reply("Your screen isn't being recorded.")
+        return Reply("Stopping the recording.", speak="", after="record_stop")  # app.py says where it is
+
+    def _do_record_show(self, intent: Intent, now: datetime) -> Reply:
+        return Reply("Here are your recordings.", speak="", after="record_show")
+
     def _do_dogs(self, intent: Intent, now: datetime) -> Reply:
         return Reply("Woof.", speak="", after="dogs")
 
@@ -1372,7 +1406,7 @@ class Engine(ControlMixin, ComposeMixin):
         """The song before, or with `again` this one from the start."""
         again = bool(intent.args.get("again"))
         if self.music is not None and self.music.has_queue() and (self.music.is_playing() or not self.spotify_on()):
-            t = self.music.previous()
+            t = self.music.restart() if again else self.music.previous()
             return Reply(f"Playing {t.label}." if t else "There's no song before this one.", speak="")
         if self.spotify_on() and self.spotify.now_playing():
             title = self.spotify.back(again)

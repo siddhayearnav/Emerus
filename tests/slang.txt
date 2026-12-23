@@ -1218,3 +1218,45 @@ change it to 6 PM
 push it to 6 PM
 push it back an hour
 actually make it 6 PM
+
+# screen_fill
+fill this out
+fill this in for me
+yo fill this out real quick
+bro fill it in
+autofill
+autofill this
+auto fill this form
+prefill this
+prefill this form with my info
+fill it up
+fill everything in
+fill in the blanks
+fill this bad boy out
+fill out this whole thing
+lemme get this form filled
+get this form done
+knock out this form
+do this form for me
+handle this form
+cook this form
+put my info in
+drop my info in here
+plug in my details
+slap my deets in
+use my saved info
+fill in my info
+fill it with my stuff
+fill this with my details
+gotta fill this form
+help me fill this out
+i need to fill this form
+# screen_type
+drop my github here
+throw my email in there
+put my email in
+plug my number in here
+put my insta here
+slap my linkedin in this box
+put my email in the contact field
+enter my phone number

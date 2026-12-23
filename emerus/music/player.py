@@ -307,6 +307,13 @@ class LocalMusicPlayer(MusicPlayer):
         self._playing = True
         return self._queue[self._index]
 
+    def restart(self) -> Optional[Track]:
+        """This song from the start, however far into it you are."""
+        if not self._queue:
+            return None
+        self._bridge.command.emit("restart", None)
+        return self._queue[self._index]
+
     def current(self) -> Optional[Track]:
         return self._queue[self._index] if self._queue and 0 <= self._index < len(self._queue) else None
 

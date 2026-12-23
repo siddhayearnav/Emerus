@@ -282,8 +282,9 @@ def _match(t: str) -> Optional[Intent]:
             rest = (rest[:repeat.start()] + " " + rest[repeat.end():]).strip()
         when_spans = [mm.group(0) for mm in WHEN_RE.finditer(rest)]
         subject = strip_when(rest)
-        subject = re.sub(r"^(?:for me\s+)?(?:(?:to|that|about|of)\s+)?(?:i\s+(?:have|need|got|want|am supposed)\s+to\s+|i'?ve got to\s+|i gotta\s+|i (?:must|should)\s+)?", "",
+        subject = re.sub(r"^(?:for me\s+)?(?:(?:to|that says|that|about|of|for|called|named|titled|saying|says)\s+)?(?:i\s+(?:have|need|got|want|am supposed)\s+to\s+|i'?ve got to\s+|i gotta\s+|i (?:must|should)\s+)?", "",
                          subject, flags=re.I)
+        subject = re.sub(r"\s+for$", "", subject, flags=re.I)  # "named chai for 1 pm"
         args = {}
         if subject:
             args["text"] = subject

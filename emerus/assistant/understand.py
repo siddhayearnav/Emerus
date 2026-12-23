@@ -24,11 +24,11 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Callable, Iterable, Optional
+from typing import Callable, Collection, Iterable, Optional
 
 import numpy as np
 
-from emerus.assistant import dogs, rules, slang, tidy, wordings
+from emerus.assistant import capture, dogs, rules, slang, tidy, wordings
 from emerus.assistant.actions import Intent
 from emerus.assistant.artists import Artists, key, sound
 from emerus.assistant.closeapp import COMMON
@@ -140,10 +140,17 @@ _SLIPS += [(re.compile(p, re.I), to) for p, to in (
     (r"\bd ?(?:&|and|n) ?d(?=[?.! ]*$)", "do not disturb"),
     (r"^at (?=[\w' ]*\b(?:assignment|homework|project|exam|test|essay)\b.*\b(?:due |on |by )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b)", "add "),
     (r"^close (?:the )?volume\b", "lower the volume"), (r"^(?:review|reduced|produce) (?=the volume\b)", "reduce "),
-    (r"^close (?:the )?(?=(?:music|song)[?.! ]*$)", "stop the "),
+    # "Pause" is heard as "close", "post", "board" or "bose", and "reset" as "we set".
+    (r"^(?:close|post|pose|point|bose|board|vote|what|poss|paws) (?:the |a )?(?=(?:music|song)[?.! ]*$)", "pause the "),
+    (r"^(?:post|pose|bose|board|vote|poss|paws|boss)[,. ]+[\"“]?(?=spotify\b)", "pause "),
+    (r"^(?:post|pose|bose|poss|paws|pours)(?=[?.! ]*$)", "pause"),
+    (r"^(?:play set|we set|play sit|read it to|rathod|without|re-set|recent|receipt) the (?=(?:song|music|track)[?.! ]*$)", "reset the "),
+    (r"^(?:we set|we sit|play sit|re-set)(?=[?.! ]*$)", "reset"),
+    (r"^(?:next dom|nick thong|next\. next\. om|next thong)(?=[?.! ]*$)", "next song"), (r"^(?:licked|necks|nexts|skid)(?=[?.! ]*$)", "next"),
 )]
 _YO = re.compile(r"^(?:you|your|you'll)[,.]? (?=(?:get rid of|let'?s|turn (?:on|off|up|down)|search|message|text|e-?mail|mail|open|close|play|pause|stop|skip|set|remind me|wake me|"
                  r"screen ?shot|take a|lock in|unlock|what'?s|what are|start|launch|put on)\b)", re.I)
+_TO_EMERUS = re.compile(r"^(?:close|vote|board|boys)(?=[?.! ]*$)", re.I)  # "Hey Emerus, pause", and nothing after it
 # Names of features. Not in a reminder or a deadline, because those are your own words.
 _NAME_SLIPS = [
     (re.compile(r"\b(?P<a>(?:start|stop|begin|cancel|skip|end|run|kill|do|set|finish)\b(?: (?:an?|the|my))?(?: \d+[ -]minutes?)?) (?:[pb]r?[aeiou]m[aeiou]\w{0,3}[dt][aeiou]r\w{0,2}|promoters?|komodo(?: room)?|primodero)(?=(?: timer)?(?: for .+| and .+| please)?[?.! ]*$)", re.I), r"\g<a> pomodoro"),
@@ -275,6 +282,8 @@ class Understanding:
         self.mine = mine or MyPhrases()
         self.installed: Callable[[str], bool] = lambda _n: False  # is this one of your approved apps?
         self.locked_in: Callable[[], bool] = lambda: False  # set by the engine: then "unlock" is expected
+        self.recording: Callable[[], bool] = lambda: False  # set by the engine: then "cut" and "stop" are about that
+        self.recorded: Callable[[], Collection[str]] = tuple  # the same: then "mic off" may be about the recording
         self.artists = Artists()
         self._apps: set[str] = set(COMMON)
         self._sounds: list[tuple[str, Optional[tuple], str]] = []
@@ -370,6 +379,7 @@ class Understanding:
         cut = lead.end() if lead else 0
         if cut:  # "Yo" is often written as "you", and "you" right after "Hey Emerus" is nobody else
             t = t[:cut] + _YO.sub("", t[cut:])
+            t = t[:cut] + _TO_EMERUS.sub("pause", t[cut:])
         yours = _YOURS.search(t) is not None
         for rx, right in _SLIPS if yours else _SLIPS + _NAME_SLIPS:
             t = t[:cut] + rx.sub(right, t[cut:])
@@ -431,6 +441,8 @@ class Understanding:
         return self._plan(t)
 
     def _plan(self, t: str) -> list[Intent]:
+        if (hit := capture.match(t, self.recording(), self.recorded())) is not None:  # "stop and save the recording" is one thing
+            return [hit]
         if dogs.said(t):
             return [Intent("dogs")]
         if dogs.teach(t):
@@ -453,7 +465,7 @@ class Understanding:
     def _by_wording(self, text: str) -> Optional[Intent]:
         t = rules.normalize(self.mine.expand(text) or text)
         for said in dict.fromkeys((t, rules.loosen(t))):
-            if (hit := tidy.match(said) or commands.match(said, self.is_app)) is not None:
+            if (hit := capture.match(said, self.recording(), self.recorded()) or tidy.match(said) or commands.match(said, self.is_app)) is not None:
                 return hit
         t = wordings.durations(t)
         for said in dict.fromkeys((t, rules.loosen(t))):

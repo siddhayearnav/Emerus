@@ -1036,7 +1036,7 @@ class VoicePipeline(ComposingMixin, QObject):
             self._idle_state()
             return
         self._state(PROCESSING, "Transcribing…")
-        text = self._heard(audio, self.engine.dictation_hint) if dictation else self._text_of(audio)
+        text = self._heard(audio, self.engine.pad_hint) if dictation else self._text_of(audio)
         del audio  # discard the recording
         if not text and dictation:
             return

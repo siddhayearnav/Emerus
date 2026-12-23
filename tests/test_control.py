@@ -335,12 +335,86 @@ def test_fill_in_a_form(tmp_path):
     e = make(tmp_path, d, my_details={"name": "Maya Rao", "email": "m@example.com", "city": "Delhi", "country": "India"})
     r = e.handle("fill in this form")
     assert d.did == [("type", "Full name", "Maya Rao"), ("type", "Email", "m@example.com"), ("pick", "Country", "India")]
-    assert "3 boxes" in r.text and "password" in r.text and "Why do you want to join?" in r.text and r.expects_answer
+    assert "3 boxes: Full name, Email, Country." in r.text and "password" in r.text and "Why do you want to join?" in r.text and r.expects_answer
     r = e.handle("I like chess.")
     assert d.did[-1] == ("type", "Why do you want to join?", "I like chess") and "Second email" in r.text
     r = e.handle("skip")
     assert "submit it yourself" in r.text and not e.has_pending
     assert ("press", "Submit") not in d.did
+
+
+INFO = [{"label": "GitHub", "value": "github.com/maya"}, {"label": "T-shirt size", "value": "M"}, {"label": "Grade, Class", "value": "11"},
+        {"label": "Father's name", "value": "Arun Rao"}, {"label": "Dietary requirements", "value": "vegetarian"}, {"label": "Discord username", "value": "maya_r"}]
+
+
+@pytest.mark.parametrize("label, value, sure", [
+    ("GitHub", "github.com/maya", True), ("GitHub profile URL *", "github.com/maya", True), ("GitHub username", "github.com/maya", False), ("What is your T-shirt size?", "M", True),
+    ("Class", "11", True), ("Which grade are you in?", "11", True), ("Father's Name", "Arun Rao", True), ("Discord", "maya_r", True), ("Discord profile link", "maya_r", False),
+    ("Any dietary restrictions?", None, False), ("Dietary requirements or allergies", "vegetarian", False), ("Name", None, False), ("Mother's name", None, False), ("Password", None, False)])
+def test_which_saved_info(label, value, sure):
+    x, clear = forms.info_for(label, forms.info(INFO))
+    assert (x and x.value, clear) == (value, sure)
+
+
+@pytest.mark.parametrize("label, want", [
+    ("What is your name?", "name"), ("Name of applicant", "name"), ("Candidate's name", "name"), ("Confirm email", "email"), ("Personal email", "email"), ("School email", None),
+    ("WhatsApp number", "phone"), ("D.O.B.", "birthday"), ("Zip / Postal Code", "postcode"), ("Town/City", "city"), ("City / District", "city"), ("State/Province", "state"),
+    ("Country/Region", "country"), ("Re-enter email address", "email"), ("College/University", "school"), ("Name of school", "school"), ("Permanent address", "address"), ("Name / Father's name", None), ("Team name", None),
+    ("Name on card", None)])
+def test_which_detail_in_the_words_forms_use(label, want):
+    assert forms.detail_for(label) == want
+
+
+@pytest.mark.parametrize("label, saved, want", [
+    ("Date of birth", "5 March 2008", "5 March 2008"), ("Date of birth (DD/MM/YYYY)", "5 March 2008", "05/03/2008"), ("DOB (mm-dd-yyyy)", "2008-03-05", "03-05-2008"),
+    ("DOB (MM/DD/YYYY)", "05/03/2008", None), ("DOB (YYYY-MM-DD)", "25/03/2008", "2008-03-25")])
+def test_a_birthday_the_way_the_box_wants_it(label, saved, want):
+    assert forms.birthday_for(label, saved) == want
+
+
+def test_secrets_are_not_saved():
+    bad = [("Password", "x"), ("PIN", "1234"), ("Aadhaar number", "1"), ("GitHub, card number", "1"), ("My number", "4111 1111 1111 1111"), ("the", "x"), ("", "x")]
+    assert forms.info([{"label": a, "value": b} for a, b in bad] + ["junk", None, {}]) == [] == forms.info(None)
+    assert forms.info([{"label": "Bio", "value": "two\nlines\there"}])[0].value == "two lines here"  # a new line could submit the form
+
+
+def test_saved_info_in_a_form(tmp_path):
+    boxes = [el("Full name", s.BOX), el("GitHub profile URL", s.BOX, 1), el("T-shirt size", s.COMBO, 2), el("Dietary requirements or allergies", s.BOX, 3), el("School email", s.BOX, 4),
+             el("PIN", s.BOX, 5), el("Full name", s.BOX, 6), el("I agree", s.CHECK, 7), el("Submit", row=8)]
+    d = Desktop(elements=boxes)
+    e = make(tmp_path, d, my_details={"name": "Maya Rao", "email": "m@example.com"}, my_info=INFO)
+    r = e.handle("yo autofill this")
+    assert d.did == [("type", "Full name", "Maya Rao"), ("type", "GitHub profile URL", "github.com/maya"), ("pick", "T-shirt size", "M")]
+    assert "tick" in r.text and "vegetarian" in r.text and "vegetarian" not in r.speak and "your Dietary requirements" in r.speak
+    r = e.handle("yes")
+    assert d.did[-1] == ("type", "Dietary requirements or allergies", "vegetarian") and "your Email" in r.text
+    r = e.handle("maya at school dot org")
+    assert d.did[-1] == ("type", "School email", "maya@school.org") and r.text == "What should I put for Full name?"  # the second one may be someone else's
+    e.handle("skip")
+    assert len(d.did) == 5 and not e.has_pending
+
+
+def test_search_boxes_are_not_part_of_a_form():
+    assert all(map(forms.SEARCH.search, ("Search", "Search this site", "Address and search bar", "Filter results")))
+    assert not any(map(forms.SEARCH.search, ("Website URL", "Location", "How did you find us?", "What did you research?", "Email address")))
+
+
+@pytest.mark.parametrize("said, value", [
+    ("drop my github here", "github.com/maya"), ("throw my email in there", "m@example.com"), ("put my discord username here", "maya_r"), ("enter my phone number", None), ("put my pin here", None)])
+def test_one_box(tmp_path, said, value):
+    d = Desktop(focus=el("Contact", s.BOX))
+    r = make(tmp_path, d, my_details={"email": "m@example.com"}, my_info=INFO).handle(said)
+    assert d.did == ([("type", "Contact", value)] if value else []) and r.stop == (value is None) and (not value or value not in r.text)
+
+
+def test_saved_info_never_goes_in_a_password_box(tmp_path):
+    d = Desktop(focus=el("Password", s.BOX, password=True))
+    assert make(tmp_path, d, my_info=INFO).handle("put my github here").stop and d.did == []
+
+
+def test_fill_it_up_needs_your_name_first(tmp_path):
+    e = make(tmp_path, Desktop())
+    assert not e.is_request("fill it up") and e.is_request("fill it up", asked=True) and e.is_request("fill in this form")
 
 
 def test_form_stops_when_you_go_elsewhere(tmp_path):

@@ -25,6 +25,8 @@ Read [PRIVACY.md](PRIVACY.md) for exactly what is processed, what is stored and 
 | "What time is it?" / "What's the date?" / "What can you do?" | Answers |
 | "Set a timer for 10 minutes" / "Let me know when 30 seconds is up" | Counts down and tells you |
 | "Clip that" / "Take a screenshot" | Saves a picture of the screen your mouse is on in Pictures > Screenshots, and copies it so you can paste it. The popup stays out of the picture |
+| "Record my screen" / "Screen rec" / "Roll the tape" | Records the screen your mouse is on, with the mouse pointer, until you say "stop recording" (or just "cut") or press Stop on the small black pill. The video is saved in Videos > Screen Recordings; "show me the recording" opens the folder. Emerus's popup and the pill stay out of the video |
+| "Record my screen with laptop sound" / "with my mic" / "with both" | Records sound too. Both are off to begin with. Settings > Screen recording sets what every recording starts with, and the two buttons on the pill (or "mic off", "turn on laptop sound") switch them while it records. With both on and no headphones, the microphone also picks up the speakers |
 | "Hide the island" / "Show the island" | Puts the floating music player away or brings it back |
 | "No, I said lock in" | Does it, and remembers what it misheard, so the same mistake works next time. When Emerus isn't sure, it asks "Did you mean …?" and remembers your yes. "Forget what you learned" erases all of it |
 | "Never mind" / "Thanks" / "Go away" | Puts the popup away |
@@ -55,7 +57,8 @@ Turn these on in the Emerus window, under **Features**.
 | | "Type see you at 5" / "Type cats in the search box" | Types into the box you're in, or the one you name. Never into password, card or code boxes |
 | | "Scroll down" / "Go back" / "New tab" / "Select all" / "Copy that" / "Press enter" | Does that. Enter and Delete need a yes where they could send or delete something |
 | | "Show numbers", then "click 12" | Puts a number on everything you can click, for buttons without a name |
-| | "Fill in this form" (experimental) | Not proven on real forms yet, so check every box yourself. Fills the empty boxes it recognizes with the details you saved in **Features > Use other apps**, then asks you for the rest one by one. Say "skip" or "stop". It never submits the form by itself |
+| | "Fill in this form", "autofill this", "put my info in" (experimental) | Not proven on real forms yet, so check every box yourself. Fills the empty boxes it recognizes with the details and saved info from **Features > Use other apps**. If saved info only nearly fits, it asks first. Then it asks you for the rest one by one. Say "skip" or "stop". It never submits the form by itself |
+| | "Put my GitHub here", "drop my email in this box" | Types one thing you saved into the box you're in |
 | | "What's on my screen?" / "Read this page" / "Read the selected text" | Says which app and page you're in, or reads the start of the text out loud |
 | | "Switch to Discord" | Brings its open window to the front, or opens it if it isn't open |
 | | "Open Notepad and type shopping list" | Steps run in order. Emerus waits for the app, and if one step doesn't work, it stops there |

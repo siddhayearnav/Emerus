@@ -63,6 +63,8 @@ COMMANDS = [
     Command("tidy_desktop", "Computer", "Sort my desktop", "clean up my desktop"),
     Command("files_back", "Computer", "Put sorted files back", "put the files back"),
     Command("screenshot", "Computer", "Take a screenshot", "take a screenshot"),
+    Command("record_start", "Computer", "Record my screen", "record my screen"),
+    Command("record_stop", "Computer", "Stop recording", "stop recording"),
 ]
 BY_KEY = {c.key: c for c in COMMANDS}
 GROUPS = list(dict.fromkeys(c.group for c in COMMANDS))

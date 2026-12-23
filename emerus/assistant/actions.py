@@ -67,6 +67,10 @@ ALLOWED_ACTIONS: dict[str, set[str]] = {
     "volume_set": {"level"},  # percent
     "music_previous": {"again"},  # again: this song from the start
     "screenshot": set(),  # one picture of the screen, saved on this computer
+    "record_start": {"sound"},  # a video of the screen, saved on this computer until you stop it (see screen_recorder.py)
+    "record_stop": set(),
+    "record_sound": {"sound"},  # laptop sound or the microphone, during a recording: "+mic", "-laptop,-mic"
+    "record_show": set(),  # opens the folder with the last recording
     "dogs": set(),  # easter egg: a few seconds of pictures and barking, see ui/dogs.py
     "teach_dogs": set(),  # you say the name a few times and Emerus learns the sound, see audio/ownvoice.py
     "island_hide": set(),  # the floating music player
@@ -74,7 +78,7 @@ ALLOWED_ACTIONS: dict[str, set[str]] = {
     "open_app": {"name"},  # only apps on your approved list
     "close_app": {"name"},  # asks the app's windows to close, never forces it
     "screen_click": {"target", "kind", "nth", "number", "how"},  # these work in the app in front, see emerus/control
-    "screen_type": {"text", "field"},
+    "screen_type": {"text", "field", "mine"},
     "screen_key": {"key", "times"},
     "screen_scroll": {"direction", "amount"},
     "screen_read": {"what"},
@@ -153,7 +157,7 @@ def _screen_args(a: str, args: dict[str, Any]) -> dict[str, Any]:
         if args[k] not in allowed:
             raise ValidationError(f"unknown {k} {args[k]!r}")
 
-    for k, most in (("target", 80), ("kind", 20), ("field", 60), ("name", 40), ("text", MAX_TYPED_CHARS)):
+    for k, most in (("target", 80), ("kind", 20), ("field", 60), ("mine", 60), ("name", 40), ("text", MAX_TYPED_CHARS)):
         if k in args:
             args[k] = clean_text(args[k], most)
     for k, lo, hi in (("number", 0, 999), ("nth", -1, 99), ("times", 1, 20)):
@@ -181,7 +185,7 @@ def validate(intent: Intent) -> Intent:
         raise ValidationError("arguments must be an object")
     if intent.action.startswith("screen_") and intent.source != "rules":
         raise ValidationError("only your own words can use other apps")
-    if intent.action in OWN_WORDS and intent.source != "rules":
+    if (intent.action in OWN_WORDS or intent.action.startswith("record_")) and intent.source != "rules":
         raise ValidationError("only your own words can do that")
     allowed = ALLOWED_ACTIONS[intent.action]
     args: dict[str, Any] = {}
@@ -193,6 +197,8 @@ def validate(intent: Intent) -> Intent:
         args[k] = v
 
     a = intent.action
+    if a.startswith("record_") and not re.fullmatch(r"[+-](?:laptop|mic)(?:,[+-](?:laptop|mic))?", args.get("sound", "+mic")):
+        raise ValidationError("that isn't a sound I can record")
     if a == "create_reminder":
         if "text" in args:
             args["text"] = clean_text(args["text"], MAX_REMINDER_CHARS)

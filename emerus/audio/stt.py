@@ -36,7 +36,7 @@ _LOOP = re.compile(r"\b([\w' ]{3,}),(?: \1,){2,}")
 # Songs and apps can sound like people: "play Kesariya", "open Zerodha".
 _NOT_PEOPLE = re.compile(r"^\W*(?:(?:hey\W+)?emerus\W+)?(?:(?:please|can you|could you)\s+)?(?:play|put on|listen to|shuffle|open|launch|close|quit)\b", re.I)
 _ADDRESS = re.compile(r"@|\bg-?mail\b|\bdot\b|\.com\b", re.I)  # an email address is spelled the way you say it
-_NOISE = re.compile(r"\[(?:BLANK_AUDIO|MUSIC|NOISE|SOUND|INAUDIBLE)[^\]]*\]|\((?:[^)]*)\)", re.I)
+_NOISE = re.compile(r"\[[^\]]*(?:\]|$)|\((?:[^)]*)\)", re.I)  # "[silence]", "[sound of a": nobody says brackets
 
 
 def once(text: str) -> str:

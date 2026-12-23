@@ -35,6 +35,9 @@ DEFAULTS: dict[str, Any] = {
     "tts_enabled": True,
     # Audio input device (None = system default).
     "input_device": None,
+    # Screen recordings: what they start with. Each can be switched during a recording too.
+    "record_laptop_sound": False,
+    "record_mic": False,
     # Local music: folder Emerus may scan for audio files to play. Nothing else is read.
     "music_folder": "",
     "music_volume": 0.6,
@@ -60,6 +63,7 @@ DEFAULTS: dict[str, Any] = {
     "feature_control": False,
     "control_apps": [],  # [{"exe": "chrome", "name": "Google Chrome"}]
     "my_details": {},  # what "fill in this form" may use, e.g. {"email": "..."}; see control/forms.py
+    "my_info": [],  # your own saved info for forms, e.g. [{"label": "GitHub", "value": "github.com/maya"}]
     # Optional: do not disturb. "" = off, "on" = until you turn it off, or an ISO end time.
     "feature_dnd": False,
     "dnd_until": "",

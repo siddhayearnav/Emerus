@@ -26,6 +26,9 @@ _WHEN = rf"(?:{WHEN_RE.pattern})"
 _DAY = r"(?:(?:on |by |this |next |for )*(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow)"
 _EXAM = r"(?:exam|test|quiz|viva|midterm|final|finals|paper|assignment|project|presentation|submission|homework|lab)"
 _EVENT = r"(?:meeting|appointment|call|interview|class|lecture|party|dinner|lunch|event|practice|match)"
+_INFO = r"(?:(?:saved|usual|own) )?(?:info|information|details|deets|stuff|data)"
+_WANT = r"(?:(?:let me|let'?s|help me(?: to)?|i (?:just )?(?:need|have|want|got) to|i need you to) )?"
+_FORM = r"(?:this|that|it|the|all(?: of)? (?:this|that|it)|everything|every ?thing here|this (?:whole )?(?:thing|one|bad boy|sucker|joint|page|sheet)|(?:this|that|the|my)(?: \w+)? (?:form|application|survey))"
 
 # How it starts, when you're being casual.
 _LEAD = [(re.compile(p, re.I), to) for p, to in (
@@ -96,6 +99,10 @@ _RULES = [(re.compile(rf"(?:{p})[\s.!?]*", re.I | re.S), to) for p, to in (
     (r"skip this (?:trash|garbage|crap|one|bs|mid)|run the next(?: one| song)?|on to the next(?: one| song)?|i(?:'m| am) not (?:feeling|vibing with) (?:this|it)(?: song| one)?|(?:this|the song)(?: song)?(?: is|'s) (?:mid|trash|ass|garbage|wack)(?:[\s,]*skip(?: it)?)?|next(?: one)?", "next song"),
     (r"(?:turn|crank|bump|pump) (?:that|this|it)(?: \w+)? up(?: a (?:bit|little|notch))?|crank it|pump up the (?:volume|jam)", "turn the volume up"),
     (r"(?:turn|bring) (?:that|this|it)(?: \w+)? down(?: a (?:bit|little|notch))?|lower (?:that|this|it)", "turn the volume down"),
+    (r"(?P<a>pause|stop|resume|next|skip|previous|play|reset|restart)(?: (?:the )?(?:song|track|music))?(?: (?:on|in))? (?:my )?spotify|(?:on )?spotify[\s,]+(?P<b>pause|stop|resume|next|skip|previous|reset|restart)(?: (?:the )?(?:song|track|music|it))?",
+     lambda m: _on_spotify((m["a"] or m["b"]).lower())),
+    (r"(?:hit |do a |press )?(?:reset|re-?start|rewind)(?: (?:it|this|that|(?:the|this|that|my) (?:song|track|music|one)|song|track|music))?(?: (?:from|to) the (?:start|beginning|top))?|(?:from|back to|go back to|take it (?:from|back to)) the (?:start|beginning|top)|"
+     r"(?:play|start) (?:the |this |that )?(?:song|track|it) (?:all )?over(?: again)?|run (?:it|that) back", "restart the song"),
     (r"(?:hold up|wait)[\s,]*pause(?: it| that| the music)?", "pause the music"),
     # ---- searching the web
     (r"(?:do a )?(?:search|google|look)(?: up)?(?: on)? (?:the )?(?:web|internet|net|online) (?:for )?(?P<x>.+)", r"google \g<x>"),
@@ -112,6 +119,14 @@ _RULES = [(re.compile(rf"(?:{p})[\s.!?]*", re.I | re.S), to) for p, to in (
     (r"let me out|unblock (?:everything|it all|my apps|all)|stop blocking(?: (?:my apps|everything|stuff))?|end (?:the|my|this) (?:lock[ -]?in )?session", "unlock"),
     (r"let me (?:dictate|type with my voice|voice type|talk it out|get the dictation(?: pad)?|jot (?:something|this) down)|(?:give me|get me) (?:the )?dictation(?: pad)?|dictation pad|type this (?:out|down)", "start dictation"),
     (r"(?:take |grab |get )?(?:an? )?(?:ss|screenie|screeny|snapshot|screen ?grab)(?: this| that| it| of (?:this|that|my screen|the screen))?|(?:snip|snap|print) (?:the |my )?screen", "take a screenshot"),
+    # ---- forms, and what you saved for them
+    (rf"{_WANT}(?:auto ?-?fill|pre ?-?fill)(?: (?:in|out|up))?(?: {_FORM})?(?: (?:in|out|up))?(?: with my {_INFO})?|{_WANT}(?:fill|filling)(?: (?:in|out|up))? {_FORM}(?: (?:in|out|up))?(?: with my {_INFO})?|"
+     rf"(?:knock|bang|crank|smash|blast)(?: out)? (?:this|that|the) (?:\w+ )?(?:form|application|survey)(?: out)?|(?:do|handle|finish|sort(?: out)?|deal with|run through|speed ?run|cook) (?:this|that|the) (?:form|application|survey)|"
+     rf"{_WANT}(?:get|have) {_FORM} (?:filled(?: (?:in|out|up))?|done)|"
+     rf"(?:put|drop|throw|slap|plug|pop|chuck|stick|toss|get|run|use|dump|punch)(?: in)? (?:all )?my {_INFO}(?: (?:in|on|here|there|in here|in there|in (?:this|that|the) form|for (?:this|that|it)))?|"
+     r"fill in the blanks", "fill in this form"),
+    (r"(?:drop|throw|slap|plug|pop|chuck|stick|toss|bang|punch|dump|put)(?: in)? my (?P<x>[\w' -]{2,40}?)(?: (?:in|down))? (?:here|there|in here|in there|in (?:this|that) (?:box|field|one))", r"put my \g<x> here"),
+    (r"(?:drop|throw|slap|plug|pop|chuck|stick|put|type) my (?P<x>(?:(?:full|first|last|phone|mobile|home|email|street) )?(?:name|e?mail|gmail|number|phone number|address|addy|github|git hub|linked ?in|insta(?:gram)?|birthday|dob|school)) in", r"put my \g<x> here"),
     # ---- your day and your work
     (r"what'?s (?:good|the (?:plan|move|agenda|deal)|happening|going on|planned|up)(?: for)? today|what (?:do )?(?:i|we) got (?:going on )?today|"
      r"(?:what'?s|how'?s) my day looking(?: like)?|(?:fill me in on|run me through) (?:my|the) day|give me the rundown|what'?s (?:planned|happening) today", "give me my daily brief"),
@@ -141,11 +156,17 @@ _SOME = re.compile(r"(?:run|spin|bump|pump|blast|fire up|toss on|slap on|slap|th
 _TO_OTHERS = re.compile(
     rf"(?:hit up|hit \S+ up|get at|tell|let|ask|say|send|give|drop|shoot|text|message|mail|new message|message to)\b(?!.*\b(?:{_APP}|{_MAIL}|messages?|texts?|dms?|reminder|alarm|timer)\b).*|"
     r"(?:new|got an?|check your|check the|get the|open the) (?:message|mail|e-?mail)s?\b(?! to\b).*|"
-    r"(?:bet|aight|ok bet|say less|we(?:'re)? good|(?:i'?m|all|it'?s) good|thanks|thank you|appreciate .*|ty|next(?: one)?|let me out|grind time|it'?s (?:grind|focus) time|time to grind|"
+    r"(?:bet|aight|ok bet|say less|we(?:'re)? good|(?:i'?m|all|it'?s) good|thanks|thank you|appreciate .*|ty|next one|let me out|grind time|it'?s (?:grind|focus) time|time to grind|"
     r"what'?s (?:good|the move|the plan|the deal|up|going on|happening).*|(?:turn|bring|crank|bump|pump) (?:that|this|it)\b.*|crank it|drop the beat|(?:this|that|it)(?: \w+)?(?: is|'s) (?:mid|trash|ass|garbage|wack).*|"
+    r"fill (?:it|that|this|the|all of it|everything)(?: up| in| out)?|(?:put|use|get|drop|throw|run|dump) my (?:stuff|data)\b.*|(?:do|handle|finish|sort(?: out)?|deal with) (?:this|that|the) \w+|"
     r"spin (?:the wheel|around)|fire up the \w+|search (?:me|party.*)|get me out of here|can you hear me|drop it|"
     r"note to self.*|look up .*|(?:search|look|find)(?: up| for)? (?:how|what|why|who|when|where|which|is|are|does|can)\b.*|what (?:do |have )?(?:i|we) (?:got|have).*|am i .*|end the session|stop blocking.*|"
     r"i(?:'ve)? (?:have|got|had|gotta)\b(?!.*\b(?:remind|spotify|music|songs?|lock)\b).*|(?:at|had|and|plan|fix|arrange|throw|drop|stick)\b.*)", re.I | re.S)
+
+
+def _on_spotify(what: str) -> Optional[str]:
+    return {"play": None, "next": "next song", "skip": "next song", "previous": "previous song",
+            "reset": "restart the song", "restart": "restart the song"}.get(what, f"{what} the music")
 
 
 def _message(who: Optional[str], app: Optional[str], body: Optional[str]) -> str:
@@ -153,6 +174,39 @@ def _message(who: Optional[str], app: Optional[str], body: Optional[str]) -> str
     if not who:
         return f"write a message{' on ' + app if app else ''}"
     return f"send a message to {who}{' on ' + app if app else ''}{' saying ' + body.strip() if body and body.strip() else ''}"
+
+
+# Times without their "at" or "in": "reminder tonight 9", "10 minute reminder".
+_BARE_TIMES = [(re.compile(p, re.I), to) for p, to in (
+    (r"^one (?=reminder\b)", "a "),
+    (r"\b(?P<d>tonight|(?:tomorrow |this )?(?:morning|afternoon|evening|night)) (?P<h>1[0-2]|[1-9])(?=$|[\s,.]+(?!(?:am|pm|a\.m|p\.m|o'?clock|min\w*|hour\w*|hrs?|sec\w*|day\w*|week\w*|to|people|of|or|and)\b)[a-z])", r"\g<d> at \g<h>"),
+    (r"^(?:(?:put|set|give me|make|add|an?) )*(?P<n>\d+|five|ten|fifteen|twenty|thirty)[ -](?P<u>minute|hour|day)s? reminder\b(?: (?:for|to|about))?", r"remind me in \g<n> \g<u>s to"),
+    (r"^(?P<a>(?:(?:put|set|give me|make|add|an?) )*(?:reminder|remind me)) (?P<n>\d+|five|ten|fifteen|twenty|thirty) (?P<u>minute|hour)s? (?=(?!before|after|of|from|late|early|long)\w)", r"\g<a> in \g<n> \g<u>s "),
+)]
+
+# "chai reminder 1pm", "1pm tomorrow remind me chai", "remind chai at 3 pm": the time and the word are there, in any order.
+_A_REMINDER = re.compile(r"\b(?:remind me|reminder|remind)\b(?: (?:for|to|about|of|that|at|on|by)\b)?", re.I)
+_NOT_NEW = re.compile(r"^(?:(?:remind me|reminder)\b|(?:please )?(?:put|set|make|create|add|new|give|get|i|he|she|it|they|we|you|the|my|that|this|there|his|her|their|our|your|"
+                      r"what|which|when|where|who|why|how|did|do|does|is|are|was|were|has|have|had|can|could|will|would|if|show|list|read|tell|check|see|open|"
+                      r"delete|cancel|remove|clear|drop|scrap|ditch|lose|move|push|change|shift|edit|reschedule|snooze|forget|turn|stop|mute|got|no|not|don'?t|never|need|want|"
+                      r"quick|another|slap|toss|throw|hit|bang|chuck|let|send|leave|schedule|place|note|start|text|message|email|mail|play|search|google|just|"
+                      r"lock[ -]?in|unlock|pause|resume|skip|next|"
+                      r"remind (?:him|her|them|us|you|everyone|my|the))\b)", re.I)
+
+
+def _reminder(t: str) -> Optional[str]:
+    m = _A_REMINDER.search(t)
+    if m is None or len(t.split()) > 12 or _NOT_NEW.match(t) or re.search(r"\b(?:an?|the|my|this|that|one|another|new)\s*$", t[:m.start()], re.I) or len(_A_REMINDER.findall(t)) > 1:
+        return None
+    before = WHEN_RE.sub(" ", t[:m.start()]).strip(" ,.")
+    if re.search(r"\b(?:and|then|also|but|so|because)\b", before, re.I) or before and re.search(r" (?:to|that|about)$", m.group(0), re.I):
+        return None  # "pause the music and remind me to stretch": two requests
+    rest = re.sub(r"\s+", " ", f"{t[:m.start()]} {t[m.end():]}")
+    when = " ".join(x.group(0).strip() for x in WHEN_RE.finditer(rest))
+    what = re.sub(r"^(?:to|for|about|and)\s+|[\s,]+(?:to|for|about|and|at|on|by)$", "", re.sub(r"\s+", " ", re.sub(r"\b(?:for|at) *$|\bfor (?= )", " ", WHEN_RE.sub(" ", rest))).strip(" ,."), flags=re.I).strip(" ,.")
+    if not when or not what or re.search(r"\b(?:was|is|came|went|said|got|didn'?t|from|has|had)\b", what, re.I):
+        return None
+    return f"remind me to {what} {when}"
 
 
 def plain_lead(text: str) -> str:
@@ -179,6 +233,11 @@ def usual(text: str, is_app: Callable[[str], bool] = _NEVER, is_artist: Callable
         return f"open {m['x']}"
     if (m := _SOME.fullmatch(t)) and is_artist(m["x"]):
         return f"play {m['x']}"
+    if re.search(r"\bremind(?:er)?\b", t, re.I):
+        for rx, to in _BARE_TIMES:
+            t = rx.sub(to, t)
+        if (r := _reminder(t)) is not None:
+            return r
     for rx, to in _RULES:
         if (m := rx.fullmatch(t)) is None:
             continue

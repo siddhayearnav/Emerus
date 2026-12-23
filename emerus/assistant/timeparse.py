@@ -158,10 +158,45 @@ def _as_clock(m: re.Match) -> str:
     return f"{m['pre']}{_small(m['h'])}:{minute:02d}{ap}"
 
 
+# "PM" as the speech model writes it: "1BM", "1B10", "3D him", "4 p him", "330BHEM". Only after a number that can be a time.
+_AS_PM = r"\s?-?(?:[bdtv]\.?\s?[mn]\b\.?|[pbdv]\s?(?:him|hem|10)\b|bhem\b|b\.?\s?den\b|(?:be|beat|bit)\s(?:him|in)\b|begin\b)"
+_CLOCK = r"(?:1[0-2]|[1-9])(?:[:. -]?[0-5]\d)?"
+_WORD_H = "|".join(_ONES + _TEENS[:3])
+_TIME_WORD = r"(?:at|for|by|around|till|until|from|today|tomorrow|tonight|reminder|remind me|alarm|day)"
+_MISHEARD_PM = re.compile(rf"(?P<pre>\b{_TIME_WORD},?\s+)(?P<h>{_CLOCK}|{_WORD_H}){_AS_PM}", re.I)
+_MISHEARD_PM_ALONE = re.compile(rf"^(?P<pre>\s*(?:(?:today|tomorrow|tonight)[\s,]+)?)(?P<h>{_CLOCK}|{_WORD_H}){_AS_PM}(?P<post>[\s,]+(?:today|tomorrow|tonight))?[\s.!?]*$", re.I)
+_WORD_PM = re.compile(rf"(?P<pre>\b{_TIME_WORD}\s+|^\s*)(?P<h>{_WORD_H})\s+(?P<ap>[ap])\.?\s?m\b", re.I)
+# An answer to "What time?" and nothing else: "2 PM" comes out as "To be him".
+_WHOLE = [(re.compile(rf"^\s*(?P<d>(?:today|tomorrow|tonight)[\s,]+)?(?:{p})[\s.!?]*$", re.I), h) for p, h in (
+    (r"(?:won|on)(?:'t)? (?:be|beat) him|on b\.?n", 1), (r"(?:to|too|do) (?:be|beat) him", 2), (r"freebie him|priya m|creepy den", 3),
+    (r"forgive him|for (?:be|beat) him", 4), (r"live b\.?m", 5), (r"(?:it|they|hey|ate)(?:'s)? (?:be|beat|b\.?m)(?: him)?", 8))]
+
+
+def _heard_pm(text: str, alone: bool) -> str:
+    text = re.sub(r"(?<=\d)\s?([ap])\s(?=m\b)", r" \1", text, flags=re.I)  # "2p M"
+    text = re.sub(r"\bo\s?clock\b", "o'clock", text, flags=re.I)
+    text = re.sub(r"(?<=\d)\s*o'clock (?=[ap]\.?m\b)", " ", text, flags=re.I)
+    text = re.sub(rf"(\b{_TIME_WORD}\s+)(?:ap[mn]|hbm)\b", r"\g<1>8 pm", text, flags=re.I)  # "at APM"
+    text = re.sub(rf"(\b{_TIME_WORD}\s+[1-9])0 ?p?\.?m\b", r"\1 pm", text, flags=re.I)  # "at 40 M"
+    text = _MISHEARD_PM.sub(lambda m: f"{m['pre']}{_hour(m['h'])} pm", text)
+    text = _WORD_PM.sub(lambda m: f"{m['pre']}{_hour(m['h'])} {m['ap']}m", text)
+    if alone:
+        text = _MISHEARD_PM_ALONE.sub(lambda m: f"{m['pre']}{_hour(m['h'])} pm{m['post'] or ''}", text)
+        for rx, h in _WHOLE:
+            text = rx.sub(lambda m: f"{m['d'] or ''}{h} pm", text)
+        text = re.sub(r"(?<=\d)\.(?=\d\d\s?[ap]\.?m\b)", ":", text, flags=re.I)  # "3.30 pm"
+    return text
+
+
+def _hour(h: str) -> str:
+    return h if h[0].isdigit() else str(_VALUE[h.lower()])
+
+
 def spoken_times(text: str, alone: bool = False) -> str:
     """"103pm", "1-0-3 p.m." and "one oh three pm" -> "1:03 pm". Other numbers stay as they are.
 
     alone: the text answers "what time?", so a number by itself ("103") is a time too."""
+    text = _heard_pm(text, alone)
     text = re.sub(r"(?<=\d) ?([ap]) ?& ?m\b", r" \1m", text, flags=re.I)  # "11.09 P&M"
     # "10.30 to p.m." was "ten thirty-two p.m.", and "10.30 for p.m." was "ten thirty-four p.m."
     text = re.sub(r"\b(\d{1,2}[.:]?[2-5])0 (to|two|too|for|four) (?=[ap]\.?\s?m\b)",

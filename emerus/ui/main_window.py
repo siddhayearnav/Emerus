@@ -883,6 +883,11 @@ class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, Contro
         setting_row(cv, "Start hidden in the tray", "", self._switch("start_hidden"))
         v.addWidget(c)
 
+        c, cv = self._settings_card("Screen recording")
+        setting_row(cv, "Laptop sound", "Record what your laptop plays.", self._switch("record_laptop_sound"))
+        setting_row(cv, "Microphone sound", "Record your voice too. You can change both during a recording, on the black pill.", self._switch("record_mic"))
+        v.addWidget(c)
+
         c, cv = self._settings_card("Appearance")
         self.cfg_outline = QComboBox()
         for name, color in OUTLINE_PRESETS.items():

@@ -1,7 +1,7 @@
 {
   "_about": "Words and example phrases Emerus learns from at startup. Add your own to my_commands.json (see README), or edit here.",
   "_artists": "Only names that come out wrong without help. Each one makes every request a little slower.",
-  "prompt": "Hey Emerus, close Spotify. Open Spotify and play a song. Play music on Spotify. Set a reminder, lock in. Anubhav.",
+  "prompt": "Hey Emerus, close Spotify. Open Spotify and play a song. Play music on Spotify. Set a reminder, lock in. Reminder for 1 PM tomorrow, chai. Alarm for 6:30 AM. Pause. Next. Reset the song. Anubhav.",
   "artists": ["Arijit Singh", "Diljit Dosanjh", "Karan Aujla", "AP Dhillon", "Sidhu Moose Wala", "Shreya Ghoshal", "Atif Aslam", "Pritam", "Kanye West",
               "Ed Sheeran", "The Weeknd"],
   "heard_as": {

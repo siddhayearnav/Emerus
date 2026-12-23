@@ -26,7 +26,7 @@ log = logging.getLogger("emerus.llm")
 INTENT_SCHEMA = {
     "type": "object",
     "properties": {
-        "action": {"type": "string", "enum": sorted(a for a in ALLOWED_ACTIONS if not a.startswith("screen_"))},
+        "action": {"type": "string", "enum": sorted(a for a in ALLOWED_ACTIONS if not a.startswith(("screen_", "record_")))},
         "text": {"type": "string", "description": "what to be reminded about"},
         "title": {"type": "string", "description": "what the deadline is for"},
         "when_text": {"type": "string", "description": "the time words exactly as the user said them"},

@@ -112,6 +112,22 @@ def test_apps_it_may_use_and_your_details(win):
     assert win.s.get("my_details") == {"email": "m@example.com"}
 
 
+def test_your_own_saved_info(win):
+    def save(label, value):
+        win.info_label.setText(label), win.info_value.setText(value)
+        win.info_add.click()
+
+    save("GitHub", "github.com/maya")
+    save("github", "github.com/mayarao")
+    save("Password", "hunter2")
+    assert not win.info_err.isHidden()
+    save("Grade", "")
+    save("My number", "4111 1111 1111 1111")
+    assert win.s.get("my_info") == [{"label": "github", "value": "github.com/mayarao"}]
+    win._forget_info("github")
+    assert win.s.get("my_info") == []
+
+
 def test_building_it_shows_no_stray_windows(tmp_path):
     from PySide6.QtCore import QEvent, QObject
 

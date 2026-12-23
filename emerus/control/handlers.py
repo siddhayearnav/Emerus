@@ -253,6 +253,14 @@ class ControlMixin:
     def _type(self, win: Window, intent: Intent):
         from emerus.assistant.engine import Reply
         d, text, want = self.control.d, intent.args.get("text", ""), intent.args.get("field", "")
+        mine = intent.args.get("mine", "")
+        if mine and safety.secret(mine) and forms.detail_for(mine) != "postcode":
+            return self._fail("I don't save or type passwords, cards, codes or ID numbers.")
+        if mine:
+            got = forms.lookup(mine, *self._my_info())
+            if got is None:
+                return self._fail(f"I don't have your {mine} saved. You can add it in the Emerus window, under Features, Use other apps.")
+            mine, text = got
         if not text:
             return self._fail("What should I type?")
         if not d.bring(win.hwnd):
@@ -278,11 +286,16 @@ class ControlMixin:
             return self._fail("I don't type into password, card or code boxes.")
         if not d.type_into(win.hwnd, text):
             return self._fail("Another window came to the front, so I stopped typing.")
-        return Reply(f"Typed “{s.short(text)}”.", speak="")
+        return Reply(f"Typed your {mine}." if mine else f"Typed “{s.short(text)}”.", speak="")
 
     @staticmethod
     def _private(e: Element) -> bool:
-        return e.password or safety.secret(e.name, e.hint, e.ident) and forms.detail_for(forms.asks_for(e)) != "postcode"
+        if e.password or not safety.secret(e.name, e.hint, e.ident):
+            return e.password
+        k = forms.detail_for(forms.asks_for(e))
+        # "PIN code" is part of an address, and "Name (as per Aadhaar)" is only your name
+        return not (k == "postcode" or k == "name" and not safety.secret(re.sub(r"\((?:as )?(?:per|on|in)(?: your)? (?:aadhaar|passport)(?: card)?\)", "",
+                                                                                " ".join((e.name, e.hint, e.ident)), flags=re.I)))
 
     # ----------------------------------------------------------------- keys
     def _key(self, win: Window, intent: Intent, sure: bool = False):
@@ -352,14 +365,27 @@ class ControlMixin:
         return Reply(f"Say click and a number, from 1 to {len(self.control.marks)}.", speak="", after="show_marks")
 
     # ----------------------------------------------------------------- forms
+    def _my_info(self) -> tuple[dict[str, str], list[forms.Info]]:
+        return forms.clean(self.setting("my_details")), forms.info(self.setting("my_info"))
+
+    @staticmethod
+    def _answer_for(label: str, mine: dict[str, str], saved: list[forms.Info]) -> str:
+        """What goes in this box for sure. What you saved yourself comes before the fixed details."""
+        x, sure = forms.info_for(label, saved)
+        if x and sure:
+            return x.value
+        k = forms.detail_for(label)
+        return (forms.birthday_for(label, mine[k]) or "") if k == "birthday" and k in mine else mine.get(k or "", "")
+
     def _fill(self, win: Window, intent: Intent):
         from emerus.assistant.engine import Reply
         d = self.control.d
         c, boxes = self.control, None
         end = c.clock() + LOOK
         while not boxes:
-            boxes = [e for e in d.elements(win.hwnd, page=True) or [] if e.kind in (s.BOX, s.COMBO) and e.enabled and not e.read_only and forms.asks_for(e)
-                     and not safety.LOOKUP.search(forms.asks_for(e))]
+            on_page = d.elements(win.hwnd, page=True) or []
+            boxes = [e for e in on_page if e.kind in (s.BOX, s.COMBO) and e.enabled and not e.read_only and forms.asks_for(e)
+                     and not forms.SEARCH.search(forms.asks_for(e))]
             if boxes or c.clock() >= end:
                 break
             c.sleep(0.2)
@@ -367,22 +393,28 @@ class ControlMixin:
             return self._fail(f"I don't see a form in {win.app}.")
         if not d.bring(win.hwnd):
             return self._fail(f"{win.app} didn't come to the front, so I didn't fill in anything.")
-        mine, done, left, private = forms.clean(self.setting("my_details")), [], [], 0
+        (mine, saved), done, left, private, asked = self._my_info(), [], [], 0, set()
         for e in boxes:
+            label = forms.asks_for(e)
             if self._private(e):
                 private += 1
             elif e.value.strip() and not re.match(r"(?:select|choose|--)", e.value.strip(), re.I):
                 continue  # already has something in it
             else:
-                k = forms.detail_for(forms.asks_for(e))
-                got = self._put(win, e, mine[k]) if k in mine else None
-                if got is None and k in mine and not d.is_front(win.hwnd):
+                # a second box with the very same name is often about someone else, so it's asked about
+                value = self._answer_for(label, mine, saved) if s.key(label) not in asked else ""
+                asked.add(s.key(label))
+                got = self._put(win, e, value) if value else None
+                if got is None and value and not d.is_front(win.hwnd):
                     return self._fail(f"Another window came to the front, so I stopped after {self._boxes(len(done))}.")
                 (done if got else left).append(e)
-        said = f"I filled in {self._boxes(len(done))}." if done else \
-            "I don't have your details for this one." if mine or left else "Everything here is filled in already."
+        names = ", ".join(s.short(forms.asks_for(e).strip(" *:"), 30) for e in done[:6])
+        said = f"I filled in {self._boxes(len(done))}: {names}{' and more' if len(done) > 6 else ''}." if done else \
+            "I don't have your details for this one." if left else "Everything here is filled in already."
         if private:
             said += " I left the password or card boxes to you."
+        if any(e.kind in (s.CHECK, s.RADIO) and e.enabled for e in on_page):
+            said += " I didn't touch the choices you tick."
         return self._next_box(win, left, said) if left else Reply(f"{said} Check it, then submit it yourself or say click submit.")
 
     @staticmethod
@@ -409,11 +441,19 @@ class ControlMixin:
         from emerus.assistant.engine import Pending, Reply
         if not left:
             return Reply(f"{said} That's all of them. Check it, then submit it yourself or say click submit.".strip())
-        q = f"What should I put for {s.short(forms.asks_for(left[0]).strip(' *:'), 50)}?"
+        label = forms.asks_for(left[0])
+        box = s.short(label.strip(" *:"), 50)
+        offer = forms.offer(label, *self._my_info())
+        q = f"Should I put your {offer[0]} for {box}?" if offer else f"What should I put for {box}?"
+        aloud = f"{said} {q}".strip()  # what you saved is shown, never read out
+        if offer:
+            q += f" It's “{s.short(offer[1], 40)}”. Say yes, or tell me what to put."
         if said:
             q = f"{said} {q} Say skip to leave it, or stop."
         self.control.point(left[0], q, wait=False)
-        return self._ask(Pending(self._step, "screen_box", options=[win, left]), q)
+        reply = self._ask(Pending(self._step, "screen_box", options=[win, left, offer[1] if offer else ""]), q)
+        reply.speak = aloud if offer else None
+        return reply
 
     # ------------------------------------------------------------ your answers
     def _continue_screen(self, p, text: str, norm: str, now: datetime):
@@ -465,7 +505,7 @@ class ControlMixin:
 
     def _answer_box(self, p, text: str, norm: str):
         from emerus.assistant.engine import Reply
-        win, left = p.options
+        win, left, offer = p.options
         if re.fullmatch(r"(?:stop|cancel|never ?mind|that'?s (?:all|it|enough)|i'?m done|done|quit)", norm, re.I):
             return Reply("Okay. Check the form, then submit it yourself or say click submit.", stop=True)
         if re.fullmatch(r"(?:skip|next|leave|no|nothing|pass)(?: (?:it|that|this|one|that one|this one|it blank|it empty|blank|empty))?", norm, re.I):
@@ -474,7 +514,9 @@ class ControlMixin:
         if front is None or front.hwnd != win.hwnd or not self.control.d.bring(win.hwnd):
             return self._fail(f"{win.app} isn't in front any more, so I stopped filling it in.")
         e, answer = left[0], re.sub(r"[.\s]+$", "", text)
-        if e.kind != s.COMBO and re.search(r"e ?mail", forms.asks_for(e), re.I):
+        if offer and YES.match(norm) and len(norm.split()) <= 4:
+            answer = offer
+        elif e.kind != s.COMBO and re.search(r"e ?mail", forms.asks_for(e), re.I):
             answer = re.sub(r"\s+", "", re.sub(r"\s+dot\s+", ".", re.sub(r"\s+at\s+", "@", answer, flags=re.I), flags=re.I)).lower()
         if not self._put(win, e, answer):
             return self._next_box(win, left[1:], f"I couldn't fill in {s.short(forms.asks_for(e), 40)}, so do that one yourself.")

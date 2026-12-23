@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from emerus.assistant import dictation
 from emerus.compose import address, sites
 
 # ---------------------------------------------------------------- the request
@@ -301,7 +302,7 @@ def _field(f: str) -> str:
 def edit(text: str, body: str = "") -> Optional[Edit]:
     """The correction this asks for, or None if the words belong in the email. `body` is what's written so far."""
     t = text.strip()
-    if _UNDO.match(t):
+    if _UNDO.match(t) or dictation.UNDO_RE.match(t):
         return Edit("undo")
     if _AGAIN.match(t):
         return Edit("clear")
