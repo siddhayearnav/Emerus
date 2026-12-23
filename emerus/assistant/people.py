@@ -26,6 +26,10 @@ FILE = Path(__file__).with_name("people.json")
 MAX_OWN = 50
 MAX_LENGTH = 60
 HINTED = 5  # this many of your own names are hinted at from the start. The speech model only reads a short hint.
+IN_ADDRESS = 0.08  # in an email address nearly every word is somebody's name
+_PLAIN = set("underscore dash hyphen info office contact support admin hello help sales team mail email school college student class work home music game gaming "
+             "official zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty "
+             "thirty forty fifty sixty seventy eighty ninety hundred thousand double triple period point plus minus capital small".split())
 AS_GOOD_AS = 0.08  # an odd word this close to a name on the list is that name: "Bizwas" -> Biswas
 SAME = 0.1  # sounds this close to one of your names: it's yours
 NEAR = 0.3  # how far a name may sound from what was heard and still be worth a listen
@@ -169,6 +173,29 @@ class People:
                     w = self._all.names[int(d.argmin())]
             before = w
         return out + text[done:]
+
+    def in_address(self, local: str) -> str:
+        """The part of an email address before the @, with names in their usual spelling: "nihasherma99" -> "nehasharma99".
+
+        One letter at a time means you spelled it, so that stays."""
+        if len(re.findall(r"(?<![a-z])[a-z](?![a-z])", local, re.I)) > 2:
+            return local
+
+        def right(m: re.Match) -> str:
+            w = m[0]
+            if len(w) < 4 or w.lower() in _PLAIN or self.is_name(w):
+                return w
+            d = self._all.far(w)
+            best, name = float(d.min()), self._all.names[int(d.argmin())]
+            if len(w) > 6:  # a first name and a surname written as one
+                for i in range(3, len(w) - 2):
+                    a, b = self._all.far(w[:i]), self._all.far(w[i:])
+                    both = float(a.min() * i + b.min() * (len(w) - i)) / len(w)
+                    if both < best - 0.02:
+                        best, name = both, self._all.names[int(a.argmin())] + self._all.names[int(b.argmin())]
+            return name if best <= IN_ADDRESS else w
+
+        return re.sub(r"[A-Za-z]+", right, local)
 
     def yours(self, text: str) -> str:
         """Your own spelling for a name that sounds the same: "Mira" -> "Meera", if that's the one you added."""

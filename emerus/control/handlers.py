@@ -41,6 +41,16 @@ class Control:
         self.marks: list[Element] = []
         self.marks_in: Optional[Window] = None
         self.marks_until = 0.0
+        self.show: Optional[Callable[[tuple, str, bool], None]] = None  # (place, question, wait): the fin goes there first
+
+    def point(self, e: Element, question: str = "", wait: bool = True) -> None:
+        """Let the fin show what is used next. It's only a picture, so nothing may fail or hang because of it."""
+        if self.show is not None:
+            try:
+                where = getattr(self.d, "where", None)
+                self.show(where(e) if where else e.rect, question, wait)
+            except Exception as err:
+                log.info("Couldn't show the fin: %s", type(err).__name__)
 
     @property
     def supported(self) -> bool:
@@ -230,6 +240,9 @@ class ControlMixin:
             what = f"press {e.label()}" if not opens_file else f"open {e.label()}"
             return self._ask(Pending(self._step, "screen_confirm", options=[win, e, how]), f"Should I {what} in {win.app}? Say yes to confirm.")
         self.control.set_marks(None, [])
+        self.control.point(e)
+        if (front := d.front()) is None or front.hwnd != win.hwnd:  # something else came up on the way
+            return self._fail(f"{win.app} isn't in front any more, so I didn't press it.")
         done = d.click(win.hwnd, e, how) if how else d.press(win.hwnd, e)
         if not done:
             return self._fail(f"I found {e.label()}, but couldn't press it.")
@@ -256,6 +269,8 @@ class ControlMixin:
             if not d.set_focus(box):
                 return self._fail(f"I couldn't get into the {want} box.")
             self.control.sleep(0.05)
+        if (box := d.focused(win.hwnd)) is not None and box.kind in (s.BOX, s.COMBO) and not self._private(box):
+            self.control.point(box)
         box = d.focused(win.hwnd)
         if box is None or box.kind not in (s.BOX, s.COMBO) or box.read_only or not box.enabled:
             return self._fail("I don't see a text box to type in. Click the one you want first.")
@@ -376,11 +391,15 @@ class ControlMixin:
 
     def _put(self, win: Window, e: Element, text: str) -> Optional[bool]:
         d = self.control.d
-        if e.kind == s.COMBO and d.pick(e, text):
-            return True
+        if e.kind == s.COMBO:
+            self.control.point(e)
+            if d.pick(e, text):
+                return True
         if not d.set_focus(e):
             return None
         self.control.sleep(0.04)
+        if e.kind != s.COMBO:
+            self.control.point(e)  # now that it has scrolled into view
         at = d.focused(win.hwnd)
         if at is None or at.same != e.same or at.kind == s.COMBO and at.read_only:
             return None
@@ -393,6 +412,7 @@ class ControlMixin:
         q = f"What should I put for {s.short(forms.asks_for(left[0]).strip(' *:'), 50)}?"
         if said:
             q = f"{said} {q} Say skip to leave it, or stop."
+        self.control.point(left[0], q, wait=False)
         return self._ask(Pending(self._step, "screen_box", options=[win, left]), q)
 
     # ------------------------------------------------------------ your answers

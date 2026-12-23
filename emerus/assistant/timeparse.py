@@ -40,7 +40,7 @@ _NUMW_RE = "|".join(sorted((re.escape(k) for k in NUMBER_WORDS), key=len, revers
 # Patterns that mark time expressions inside a sentence. Used both for parsing and
 # for cutting the time phrase out of the reminder text.
 WHEN_PATTERNS = [
-    rf"\bin\s+(?:\d+(?:\.\d+)?|{_NUMW_RE})\s+(?:seconds?|minutes?|mins?|hours?|hrs?|days?)\b",
+    rf"\bin\s+(?:\d+(?:\.\d+)?|{_NUMW_RE})\s+(?:seconds?|minutes?|mins?|hours?|hrs?|days?|weeks?)\b",
     r"\bin\s+half\s+an\s+hour\b",
     r"\bday\s+after\s+tomorrow\b",
     r"\b(?:today|tomorrow|tonight)(?:\s+(?:morning|afternoon|evening|night))?\b",
@@ -69,6 +69,7 @@ class When:
     meridiem: Optional[str] = None  # "am" | "pm"
     delta: Optional[timedelta] = None  # "in 20 minutes"
     part_of_day: Optional[str] = None  # morning/afternoon/evening/night
+    no_such_day: bool = False  # "February 30"
 
     def merged(self, other: "When") -> "When":
         """Fill fields we don't have from a follow-up answer."""
@@ -106,6 +107,18 @@ def _next_weekday(today: date, wd: int, force_next: bool) -> date:
     if days == 0 or force_next:
         days = days or 7
     return today + timedelta(days=days)
+
+
+def _next_date(today: date, month: int, dom: int) -> Optional[date]:
+    """The next time this date comes round. February 29 can be years away; February 30 never comes."""
+    for year in range(today.year, today.year + 9):
+        try:
+            d = date(year, month, dom)
+        except ValueError:
+            continue
+        if d >= today:
+            return d
+    return None
 
 
 # ---- times with minutes, as the speech model writes them
@@ -172,11 +185,11 @@ def parse_when(text: str, now: datetime) -> When:
     w = When()
     today = now.date()
 
-    m = re.search(rf"\bin (\d+(?:\.\d+)?|{_NUMW_RE}) (seconds?|minutes?|mins?|hours?|hrs?|days?)\b", t)
+    m = re.search(rf"\bin (\d+(?:\.\d+)?|{_NUMW_RE}) (seconds?|minutes?|mins?|hours?|hrs?|days?|weeks?)\b", t)
     if m:
         n = _num(m.group(1))
         unit = m.group(2)
-        if n is not None and n > 0:
+        if n is not None and 0 < n < 100_000:  # more is a misheard number, and too big for a date
             if unit.startswith("sec"):
                 w = replace(w, delta=timedelta(seconds=n))
             elif unit.startswith(("min",)):
@@ -184,7 +197,7 @@ def parse_when(text: str, now: datetime) -> When:
             elif unit.startswith(("h",)):
                 w = replace(w, delta=timedelta(hours=n))
             else:
-                w = replace(w, day=today + timedelta(days=int(n)))
+                w = replace(w, day=today + timedelta(days=int(n * 7) if unit.startswith("week") else int(n)))
     if re.search(r"\bin half an hour\b", t):
         w = replace(w, delta=timedelta(minutes=30))
 
@@ -208,14 +221,8 @@ def parse_when(text: str, now: datetime) -> When:
             if m:
                 md = (MONTHS[m.group(2)], int(m.group(1)))
         if md:
-            month, dom = md
-            try:
-                d = date(today.year, month, dom)
-                if d < today:
-                    d = date(today.year + 1, month, dom)
-                w = replace(w, day=d)
-            except ValueError:
-                pass
+            d = _next_date(today, *md)
+            w = replace(w, day=d) if d else replace(w, no_such_day=True)
 
     # Part of day / meridiem hints
     for word, mer in PART_OF_DAY.items():
@@ -277,6 +284,9 @@ def resolve(w: When, now: datetime) -> Resolution:
     if w.delta is not None:
         return Resolution(w, dt=now + w.delta)
 
+    if w.no_such_day and w.day is None:  # never quietly take another day
+        return Resolution(replace(w, no_such_day=False), question="That date doesn't exist. Which day did you mean?", missing="day")
+
     if w.hour is None:
         if w.day is not None:
             label = "today" if w.day == now.date() else (
@@ -294,7 +304,16 @@ def resolve(w: When, now: datetime) -> Resolution:
     else:
         h24 = (hour % 12) + (12 if w.meridiem == "pm" else 0)
 
-    if w.day is None:
+    # The small hours belong to the night before: "tonight at 12" is the midnight that comes next.
+    day = w.day
+    if w.part_of_day in ("tonight", "night") and (h24 < 5 or h24 == 12):
+        h24 %= 12
+        if now.hour >= 5 or day not in (None, now.date()):
+            day = (day or now.date()) + timedelta(days=1)
+    elif h24 == 0 and day in (None, now.date()):  # "at midnight"
+        day = now.date() + timedelta(days=1 if now.hour or now.minute >= minute else 0)
+
+    if day is None:
         candidate = datetime.combine(now.date(), datetime.min.time(), tz).replace(hour=h24, minute=minute)
         if candidate <= now:
             return Resolution(
@@ -304,7 +323,7 @@ def resolve(w: When, now: datetime) -> Resolution:
             )
         return Resolution(w, dt=candidate)
 
-    dt = datetime.combine(w.day, datetime.min.time(), tz).replace(hour=h24, minute=minute)
+    dt = datetime.combine(day, datetime.min.time(), tz).replace(hour=h24, minute=minute)
     if dt <= now:
         return Resolution(w, question="That time is in the past. When should I remind you?", missing="past")
     return Resolution(w, dt=dt)

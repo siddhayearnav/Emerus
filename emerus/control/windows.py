@@ -212,6 +212,13 @@ class Windows(WindowsDesktop):
             return (e.ref.CurrentName or "") == e.name and bool(e.ref.CurrentIsEnabled)
         return bool(self._uia._run(job))
 
+    def where(self, e: Element) -> tuple[int, int, int, int]:
+        """Where it is right now: a page may have scrolled since it was found."""
+        def job():
+            r = e.ref.CurrentBoundingRectangle
+            return r.left, r.top, r.right, r.bottom
+        return self._uia._run(job) or e.rect
+
     def press(self, hwnd: int, e: Element) -> bool:
         """Press it the way a screen reader would, or with the mouse if it doesn't offer that."""
         U = self._uia

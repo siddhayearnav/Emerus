@@ -151,7 +151,13 @@ class Database:
     def all_settings(self) -> dict[str, Any]:
         with self._lock:
             rows = self._conn.execute("SELECT key, value FROM settings").fetchall()
-        return {r["key"]: json.loads(r["value"]) for r in rows}
+        out = {}
+        for r in rows:
+            try:
+                out[r["key"]] = json.loads(r["value"])
+            except json.JSONDecodeError:  # skip a damaged one, like get_setting does
+                continue
+        return out
 
     # --------------------------------------------------------------- reminders
     @staticmethod

@@ -21,7 +21,7 @@ from dataclasses import replace as dc_replace
 
 from emerus.assistant import rules
 from emerus.assistant import apps as applist
-from emerus.assistant import closeapp, dogs, features, filesearch, myphrases, people, pomodoro, recurrence, routines, tidy, wordings
+from emerus.assistant import closeapp, dogs, features, filesearch, myphrases, people, pomodoro, recurrence, routines, slang, tidy, wordings
 from emerus.assistant.actions import Intent, ValidationError, validate
 from emerus.assistant.llm import LLMUnavailable, OllamaClient
 from emerus.assistant.understand import ACT_AT, ASK_AT, QUESTIONS, Understanding, intent_for
@@ -143,6 +143,8 @@ class Engine(ControlMixin, ComposeMixin):
         self.files = files
         self.calendar = calendar
         self.composer = composer  # emails and messages you dictate (optional)
+        if composer is not None:
+            composer.people = self.people
         self.understanding.installed = lambda name: bool(applist.match(name, applist.load(self.setting("approved_apps"))))
         self.control = control  # clicks and types in other apps (optional)
         self._queue: list[Intent] = []  # later steps of a request, waiting for an answer to an earlier one
@@ -300,7 +302,7 @@ class Engine(ControlMixin, ComposeMixin):
             return True
         if asked and not steps and dogs.meant(rules.normalize(text)):
             return True
-        if not asked and not wordings.said_to_emerus(text):
+        if not asked and (not wordings.said_to_emerus(text) or slang.to_someone_else(rules.normalize(text))):
             only = steps[0] if len(steps) == 1 else Intent("none")
             query = only.args.get("query", "")
             sure = (only.action == "music_play" and self.understanding.artists.exactly(query)  # "I want Drake"

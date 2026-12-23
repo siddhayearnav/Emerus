@@ -60,7 +60,7 @@ class ComposingMixin:
         if c.step == BODY:
             return SENTENCE
         if c.step == TO:
-            return SHORT if address.parse(text) else THINKING  # letters are said slowly
+            return SHORT if address.heard(text) else THINKING  # letters are said slowly
         return SHORT if c.step in (WHO, PICK) else SENTENCE
 
     def _compose_tick(self) -> None:

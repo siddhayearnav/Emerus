@@ -28,7 +28,7 @@ from typing import Callable, Iterable, Optional
 
 import numpy as np
 
-from emerus.assistant import dogs, rules, tidy, wordings
+from emerus.assistant import dogs, rules, slang, tidy, wordings
 from emerus.assistant.actions import Intent
 from emerus.assistant.artists import Artists, key, sound
 from emerus.assistant.closeapp import COMMON
@@ -110,9 +110,43 @@ _SLIPS = [
     # Deleting always asks "Say yes to confirm" first, so a wrong guess here can't delete anything.
     (re.compile(r"^(?:diljit|dilip|dillip|the lead|the late|deleted|deleting|delayed)[, ]+(?=(?:all |my |the )+(?:reminders?|deadlines?)\b)", re.I), "delete "),
 ]
+# Written for Indian English voices asking for each feature (tests/test_slang.py).
+_SLIPS += [(re.compile(p, re.I), to) for p, to in (
+    (r"^turn of (?=\w)", "turn off "),  # "turn of lock in mode" must never start it
+    (r"^(?:talk|drop|dock|docs|dot) (?=(?:focus mode|lock(?:ed|ing)?[ -]?in|do not disturb|spotify|playing)\b)", "stop "),
+    (r"^stop locking him(?=[?.! ]*$)", "stop locking in"),
+    # "Lofi" is written as "lock in", and playing music must never lock the laptop.
+    (r"^(?P<a>(?:play|put on|put|find|search(?: for)?|look up|listen to|you ?tube|open you ?tube and (?:play|search(?: for)?))[ ,]+(?:a |some |the )?)lock[ -]?in\b(?: (?:week|beat|beats)\b)?", r"\g<a>lofi"),
+    (r"^(?P<a>search .+?) for (?=(?:you ?tube|spotify|google)[?.! ]*$)", r"\g<a> on "),
+    (r"^search for (?=(?:you ?tube|spotify|google) for \w)", "search "),
+    (r"^(?P<a>(?:write|send|draft|type|drop|shoot|compose|put together|let'?s write|let'?s send)\b(?: \w+){0,2}?) and (?=e-?mail\b)", r"\g<a> an "),
+    (r"^(?:begin|start|dive|type) (?:to|and be|and|on) (?:e-?mail|mailed) to\b", "write an email to"),
+    (r"^fire (?:open|of|up) (?:an? )?(?=e-?mail\b)", "fire off an "),
+    (r"^(?:choose|chose|shoes|shoot|should) (?:an?|the) (?=(?:message|text) to\b)", "shoot a "),
+    (r"^(?:time for|dive an?|type for|draw for|drop for|drawer) (?=message to\b)", "type a "),
+    (r"^(?:stay|se|they) (?:high|hi|hey) to (?=.+ on whats ?app\b)", "say hi to "),
+    (r"^(?:bring|pin|being|paying) me (?=(?:at|in) (?:\d|an?\b).* to \w)", "ping me "),
+    (r"^(?P<a>\d{1,2}(?::\d\d)? ?[ap]\.?m\.?) (?:alon|along|a lamb|alarmed|alan|allah?m)(?=[?.! ]*$)", r"\g<a> alarm"),
+    (r"^(?:start|set|step) (?:at|with|for|up|the|of)(?: an?)? (?=\d+[ -](?:minutes?|hours?|seconds?) timer)", "set a "),
+    (r"^step (?=(?:an?|the) (?:timer|alarm|reminder)\b)", "set "),
+    (r"^what (?:alums|albums|arms|an answer|elms|alarm|a lamps?) (?=(?:do i have|are set)\b)", "what alarms "),
+    (r"^(?:went|when|wins|one's) my next (?=(?:reminder|alarm|meeting|class|event)\b)", "when's my next "),
+    (r"^(?:at|and|had|ad) (?:a|the) deadline (?=\w)", "add a deadline "),
+    (r"\bis (?:you|view|dew|do|drew) (?=(?:on |by |this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b)", "is due "),
+    (r"^(?:news|use|snows|knows|snooze) for (?=\d+ minutes?[?.! ]*$)", "snooze for "),
+    (r"^(?:dive|tie|tight|time) what (?=i (?:say|said)\b)", "type what "),
+    (r"^(?:unused|on mute|a mute) (?=(?:my )?notifications\b)", "unmute "),
+    (r"^(?:lem+|lamb|limb|lemn?o|let him) (?=(?:message|know at|listen|open|text|get|see|play|hear|search|email|set|check)\b)", "let me "),
+    (r"\bd ?(?:&|and|n) ?d(?=[?.! ]*$)", "do not disturb"),
+    (r"^at (?=[\w' ]*\b(?:assignment|homework|project|exam|test|essay)\b.*\b(?:due |on |by )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b)", "add "),
+    (r"^close (?:the )?volume\b", "lower the volume"), (r"^(?:review|reduced|produce) (?=the volume\b)", "reduce "),
+    (r"^close (?:the )?(?=(?:music|song)[?.! ]*$)", "stop the "),
+)]
+_YO = re.compile(r"^(?:you|your|you'll)[,.]? (?=(?:get rid of|let'?s|turn (?:on|off|up|down)|search|message|text|e-?mail|mail|open|close|play|pause|stop|skip|set|remind me|wake me|"
+                 r"screen ?shot|take a|lock in|unlock|what'?s|what are|start|launch|put on)\b)", re.I)
 # Names of features. Not in a reminder or a deadline, because those are your own words.
 _NAME_SLIPS = [
-    (re.compile(r"\b(?P<a>(?:start|stop|begin|cancel|skip|end)\b(?: (?:an?|the|my))?(?: \d+[ -]minutes?)?) (?:[pb]r?[aeiou]m[aeiou]\w{0,3}[dt][aeiou]r\w{0,2}|promoters?|komodo(?: room)?|primodero)(?=(?: timer)?(?: for .+| and .+| please)?[?.! ]*$)", re.I), r"\g<a> pomodoro"),
+    (re.compile(r"\b(?P<a>(?:start|stop|begin|cancel|skip|end|run|kill|do|set|finish)\b(?: (?:an?|the|my))?(?: \d+[ -]minutes?)?) (?:[pb]r?[aeiou]m[aeiou]\w{0,3}[dt][aeiou]r\w{0,2}|promoters?|komodo(?: room)?|primodero)(?=(?: timer)?(?: for .+| and .+| please)?[?.! ]*$)", re.I), r"\g<a> pomodoro"),
     (re.compile(r"\bdictation (?:pet|pat|bad|bed|path|pack|part|pads)(?=(?: and .+| please| now)?[?.! ]*$)", re.I), "dictation pad"),
     (re.compile(r"\b(?:to|the|two|you) not disturb(?=(?: mode)?(?: on| off| one| won| arm| for .+| until .+| till .+| and .+| please| now)?[?.! ]*$)", re.I), "do not disturb"),
     (re.compile(r"(?<=do not disturb) (?:one|won|arm)(?=[?.! ]*$)", re.I), " on"),
@@ -334,6 +368,8 @@ class Understanding:
         t = re.sub(r"\b(at|for|by)\s+(\d{1,2})[.](\d{2})\b(?!\s*%)", r"\1 \2:\3", t, flags=re.I)
         lead = rules.WAKE_PREFIX.match(t)
         cut = lead.end() if lead else 0
+        if cut:  # "Yo" is often written as "you", and "you" right after "Hey Emerus" is nobody else
+            t = t[:cut] + _YO.sub("", t[cut:])
         yours = _YOURS.search(t) is not None
         for rx, right in _SLIPS if yours else _SLIPS + _NAME_SLIPS:
             t = t[:cut] + rx.sub(right, t[cut:])
@@ -387,6 +423,14 @@ class Understanding:
         if _THANKS.fullmatch(text.strip()):
             return [Intent("dismiss")]
         t = rules.normalize(text)
+        usual = slang.usual(t, self.is_app, self._is_artist)
+        if usual and _THANKS.fullmatch(usual):
+            return [Intent("dismiss")]
+        if usual and (steps := self._plan(usual)):
+            return steps
+        return self._plan(t)
+
+    def _plan(self, t: str) -> list[Intent]:
         if dogs.said(t):
             return [Intent("dogs")]
         if dogs.teach(t):

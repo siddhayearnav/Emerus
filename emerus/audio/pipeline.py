@@ -47,6 +47,7 @@ LISTENING, PROCESSING, SPEAKING, PAUSED, ERROR = "Listening", "Processing", "Spe
 GREETINGS = ["Hey! How can I help?", "Hi! What can I do for you?"]
 IN_CONVERSATION = "Go ahead, no need to say Hey Emerus."
 WRITING = "Writing with you. Say “that’s it” when you’re done."
+FIN_WAIT = 1.1  # the most a click in another app waits for the fin to get there
 GUESS_AFTER = 0.16  # seconds of quiet before recognition starts (it's thrown away if you go on)
 QUICK_END = 0.45  # quiet needed after something that is clearly a whole request
 SLOW_END = 1.2  # quiet needed after something that stops mid-sentence ("remind me to ...")
@@ -176,6 +177,8 @@ class VoicePipeline(ComposingMixin, QObject):
     heard = Signal(str)  # shown briefly in the popup, never stored
     replied = Signal(str)
     working = Signal(str)  # what it's doing, while that takes a moment
+    behind = Signal(str)  # the same, for work in a window you don't see
+    pointing = Signal(tuple, str, object)  # a place in another app, a question about it, and what to call on arrival
     component_status = Signal(str, bool, str)  # name, ok, message
     paused_changed = Signal(bool)
     woken = Signal()  # the wake phrase was heard
@@ -196,7 +199,9 @@ class VoicePipeline(ComposingMixin, QObject):
         self.engine.progress = self.working.emit
         if self.engine.composer is not None:
             self.engine.composer.on_change = self.compose_changed.emit
-            self.engine.composer.working = self.working.emit
+            self.engine.composer.working = self._behind
+        if self.engine.control is not None:
+            self.engine.control.show = self._point
         self.c = components
         self.get = settings_get
         self.on_after = on_after
@@ -1092,6 +1097,17 @@ class VoicePipeline(ComposingMixin, QObject):
             self._listen_and_process()
             return
         self._idle_state()
+
+    def _behind(self, text: str) -> None:
+        self.working.emit(text)
+        self.behind.emit(text)
+
+    def _point(self, rect: tuple, question: str, wait: bool) -> None:
+        """Show where the next click or word goes. Waits for the fin, but never for long."""
+        there = threading.Event()
+        self.pointing.emit(rect, question, there.set)
+        if wait:
+            there.wait(FIN_WAIT)
 
     def _follow_up(self, after: str) -> None:
         self.on_after(after)

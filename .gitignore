@@ -8,6 +8,12 @@ __pycache__/
 build/
 dist/
 
+# Setup files and installer output (GitHub refuses files over 100 MB)
+*.exe
+*.msi
+*.msix
+*.bundle
+
 # Node
 node_modules/
 

@@ -64,6 +64,7 @@ class Composer:
                  chats: Callable[[str], Optional[object]] = lambda _app: None, on_change: Callable[[dict], None] = lambda _d: None,
                  working: Callable[[str], None] = lambda _t: None):
         self.mailer, self.get, self.set, self.chats, self.on_change, self.working = mailer, get, set_, chats, on_change, working
+        self.people = None  # how names are usually spelled (emerus.assistant.people.People)
         self.draft: Optional[Draft] = None
         self.step = ""
         self.listening = False  # False while the draft waits for "continue the email"
@@ -148,7 +149,7 @@ class Composer:
 
     def _person(self, kind: str, said: str) -> bool:
         """Add someone by address or by a name you used before. Unknown names are asked about."""
-        a = address.parse(said) or self._new.get(self._key(said)) or self._contacts().get(self._key(said))
+        a = address.heard(said, self.people) or self._new.get(self._key(said)) or self._contacts().get(self._key(said))
         if a is None:
             self._need.append((kind, said.strip(" .,")))
             return False
@@ -243,14 +244,14 @@ class Composer:
         words = re.sub(r"^(?:it'?s|to|send it to|the address is|it is|that'?s|no)[\s,]+", "", said, flags=re.I)
         if need:
             kind, name = need[0]
-            a = address.parse(words) or self._contacts().get(self._key(words))
+            a = address.heard(words, self.people) or self._contacts().get(self._key(words))
             if a is None:
                 if (e := talk.edit(said)) and e.what in ("to", "drop"):
                     self._need.pop(0)
                     return self._edit(e)
                 return self._say("I didn't get that. Say it like maya dot k at gmail dot com, or type it on the card.")
             need.pop(0)
-            if not re.search(r"@|\bat\b|\bdot\b", name) and address.parse(words):
+            if not re.search(r"@|\bat\b|\bdot\b", name) and address.heard(words, self.people):
                 self._new[self._key(name)] = a
             self._person(kind, a)
             return self._next()
@@ -396,7 +397,7 @@ class Composer:
         return self._review(what or "Okay.", again=True)
 
     def _remove(self, who: str) -> bool:
-        a = address.parse(who) or self._new.get(self._key(who)) or self._contacts().get(self._key(who))
+        a = address.heard(who, self.people) or self._new.get(self._key(who)) or self._contacts().get(self._key(who))
         lists = [x for x in (self.draft.to, self.draft.cc, self.draft.bcc) if a in x]
         for x in lists:
             x.remove(a)
@@ -498,6 +499,7 @@ class Composer:
 
     def _open(self, name: str) -> Say:
         d = self.draft
+        self.working(f"Opening {name} in {talk.APPS[d.app]}…")
         try:
             self.chats(d.app).open(name)
         except ChatError as e:

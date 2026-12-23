@@ -50,6 +50,43 @@ def _numbers(words: list[str]) -> list[str]:
     return out
 
 
+# What the speech model writes for the parts of an address.
+_RATE = r"(?:the|that|this|a)\s*(?:rate|rates|rated|red|right|write|read|ready|raid|wait|great|ray|rahi?t?h?|resh|there)"
+_REPAIRS = [(re.compile(p, re.I), to) for p, to in (
+    (r"^(?:(?:please|ok(?:ay)?|yeah|yes|no|so|and|send it|send|mail|email|to|it'?s|it is|that'?s|this is)[\s,.]+)+(?=\S)", ""),
+    (r"^(?:(?:the|my|his|her|their|its|maya's|\w+'s)\s+)?(?:e-?mail(?: address| id)?|mail id|g-?mail(?: id)?|address|id)\s+(?:is|:)\s+", ""),
+    (r"[\s,]+(?:please|thanks|thank you|bro|okay|ok)[\s.!]*$", ""),
+    (r"\bg[ .-]mail\b|\bjee ?mail\b|\bgemail\b", "gmail"), (r"\bout ?look\b|\bhow ?look\b(?=[\s.])", "outlook"), (r"\bhot mail\b", "hotmail"),
+    (r"\bredd?iff? ?mail\b|\bready ?f+ ?mail\b", "rediffmail"), (r"\bi cloud\b", "icloud"),
+    (rf"(?:@|\b(?:at|add|and|to)\b)?[\s,]*(?:@|\bat)\s*(?:{_RATE}|direct|therate)?\s*(?:of\s+)?(?:the)?\w{{0,3}}(?:gmail|hemail)(?=[\s.,]|$)", " @ gmail"),
+    (r"(?:@|\bat)\s*(?:the\s*rate\s*(?:of\s*)?)?(?:female|jimail|shemail|gmale)(?=[\s.,])", " @ gmail"),
+    (r"(?<=\w)[\s,]+(?:add|ad|and|had|that)\s+(?=(?:gmail|yahoo|outlook|hotmail|icloud|rediffmail)\b)", " at "),
+    (r"(?<=-\w)-(?=gmail\.com)", "@"),  # "k-a-b-i-r-gmail.com"
+    (r"[\s,]*\bdot[\s,]+(?:com|calm|come|kom|con)\b", ".com"), (r"\b(gmail|yahoo|outlook|hotmail|icloud|rediffmail)[\s,]+com\b", r"\1.com"),
+    (r"\b(?:dot|\.)\s*(?:co|ko)\s*(?:dot|\.)?\s*in\b", ".co.in"), (r"\be[ .-]?d[ .-]?u\b|\b(?:a ?do|adu|a\.? do)(?=\s*(?:dot|\.)\s*in\b)", "edu"),
+    (r"\bunder ?(?:score|school|scored|scores|skull|core|is ?core)\b", "underscore"),
+    (r"\s+(?:dott|dots|doth|doc|dog|dark)\s+(?=\w+.*@|\w+ (?:at|@))", " dot "),
+    (r"[\s,]+(?:all (?:together|one word|small|lower ?case)|no spaces?|without (?:a )?spaces?|together|in small letters|small letters)(?=[\s,]*(?:@|at\b))", ""),
+    (r"\b(one|1)[\s,]+(?:to|too)[\s,]+(three|3)\b", r"\1 two \2"),
+    (r"(?<=[\w])[\s]*,[\s]*(?=\w)", " "),
+)]
+
+
+def heard(said: str, people=None) -> Optional[str]:
+    """The address in what the speech model wrote, or None. It often spells the parts wrong: "Mahia Rao at therategmail.com".
+
+    `people` knows how names are usually spelled. You always see and hear the address before anything is sent."""
+    t = said.strip(" .!?")
+    if not re.search(r"@|\bat\b|\badd?\b|\b(?:gmail|g mail|yahoo|outlook|hotmail|icloud|rediffmail)\b", t, re.I):
+        return None
+    for rx, to in _REPAIRS:
+        t = rx.sub(to, t)
+    m = re.match(r"(?P<l>.+?)(?P<r>\s*(?:@|\bat\b).*)$", t, re.S)
+    if m and people is not None:
+        t = people.in_address(m["l"]) + m["r"]
+    return parse(t)
+
+
 def valid(address: str) -> bool:
     return len(address) <= 254 and ".." not in address and _OK.fullmatch(address) is not None
 
@@ -57,7 +94,7 @@ def valid(address: str) -> bool:
 def parse(said: str) -> Optional[str]:
     """The address in these words, or None if they aren't one."""
     t = re.sub(r"\s+", " ", said.lower()).strip(" .,!?;:<>\"'“”")
-    t = re.sub(r"\b([a-z0-9]) (?:as in|for) [a-z]+\b", r"\1", t)  # "b as in boy"
+    t = re.sub(r"\b([a-z0-9]) (?:as in|for|like) [a-z]+\b,?", r"\1", t)  # "b as in boy"
     t = re.sub(r"\b([a-z0-9])(?:[-.] ?(?=[a-z0-9]\b))", r"\1 ", t) if re.search(r"(?:\b[a-z0-9]-){2}", t) else t  # "M-A-Y-A"
     parts = re.split(AT, t)
     if len(parts) == 1:  # the "at" got lost: "maya gmail.com"

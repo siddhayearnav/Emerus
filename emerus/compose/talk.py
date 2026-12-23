@@ -11,8 +11,8 @@ from emerus.compose import address, sites
 # ---------------------------------------------------------------- the request
 _KIND = r"(?:e-?mail|mail|gmail)"
 _MAIL = re.compile(rf"^(?:(?:send|write|draft|compose|start|make|type|do|shoot|create|prepare|begin)(?: me| up| out)?(?: an?| the| another| my)?(?: new| quick| short)*\s+{_KIND}"
-                   rf"(?: message| draft)?\b|{_KIND}(?=\s+(?!me\b|is\b|was\b|app\b|from\b|address\b)\S))(?P<rest>.*)$", re.I | re.S)
-_MAIL_WHO = re.compile(rf"^(?:send|write|shoot|drop)\s+(?P<who>(?!me\b|an?\b|the\b|my\b).+?)\s+an?\s+(?:new |quick |short )*{_KIND}\b(?P<rest>.*)$", re.I | re.S)
+                   rf"(?: message| draft)?\b|{_KIND}(?=\s+(?!me\b|is\b|was\b|app\b|from\b|address\b|it\b|came\b|comes\b|has\b|got\b|will\b|isn|wasn|does|did)\S))(?P<rest>.*)$", re.I | re.S)
+_MAIL_WHO = re.compile(rf"^(?:send|write|shoot|drop)\s+(?P<who>(?!me\b|an?\b|the\b|my\b|out\b|up\b|off\b).+?)\s+an?\s+(?:new |quick |short )*{_KIND}\b(?P<rest>.*)$", re.I | re.S)
 _CC = r"(?:b\.?\s?c\.?\s?c\b\.?|c\.?\s?c\b\.?|see see|carbon copy|copy)"
 # Where one part ends and the next begins. The body comes last: nothing after it is looked at.
 _CC_AS = re.compile(rf"[\s,.]*\b(?:and |then )?(?:with|w/?|include|including|keep|put|add|have)\s+(?P<x>(?:(?!\b(?:subject|with|cc|bcc)\b).)+?)\s+(?:as|in|on|to)\s+(?:the\s+|an?\s+)?(?P<cc>{_CC})(?=[\s,.]|$)", re.I)
@@ -43,7 +43,7 @@ def people(said: str) -> list[str]:
     said = said.strip(_END)
     if not said:
         return []
-    if len(re.findall(r"@|\bat\b", said)) <= 1 and address.parse(re.sub(r"[,]", " ", said)) and not re.search(r"\band\b", said):
+    if len(re.findall(r"@|\bat\b", said)) <= 1 and address.heard(re.sub(r"[,]", " ", said)) and not re.search(r"\band\b", said):
         return [said]
     return [p for x in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+(?:also\s+)?(?:to\s+)?", said, flags=re.I) if (p := x.strip(_END))]
 
@@ -54,7 +54,7 @@ def _fields(rest: str, first: str = "") -> Asked:
     def put(kind: str, words: str) -> None:
         words = words.strip(_END)
         if kind in ("to", "cc", "bcc"):
-            if kind == "to" and (m := _WITH.match(words)) and address.parse(m["b"]):  # "to Maya with sam@example.com", where "as cc" got lost
+            if kind == "to" and (m := _WITH.match(words)) and address.heard(m["b"]):  # "to Maya with sam@example.com", where "as cc" got lost
                 words = m["a"]
                 got.cc.extend(people(m["b"]))
             getattr(got, kind).extend(people(words))
@@ -69,7 +69,7 @@ def _fields(rest: str, first: str = "") -> Asked:
     for part in (head, tail):
         for m in list(_CC_AS.finditer(part)):
             who = people(m["x"])
-            if part is head or all(address.parse(w) for w in who):
+            if part is head or all(address.heard(w) for w in who):
                 (got.bcc if m["cc"].lower().startswith("b") else got.cc).extend(who)
                 rest = rest.replace(m.group(0), " ", 1)
     for m in _PARTS.finditer(rest):
@@ -78,7 +78,7 @@ def _fields(rest: str, first: str = "") -> Asked:
             continue
         if now == "subject" and (kind in ("to", "about") or kind == "body" and re.fullmatch(r"\W*(?:and\s+)?(?:say|tell\w*.*|text.*)\W*", m.group(0), re.I)):
             continue  # "the subject is notes about physics"
-        if now == "subject" and kind == "cc" and not all(address.parse(w) for w in people(_PARTS.split(rest[m.end():])[0])):
+        if now == "subject" and kind == "cc" and not all(address.heard(w) for w in people(_PARTS.split(rest[m.end():])[0])):
             continue
         if now in ("to", "cc", "bcc") and kind == "to" and m["to"].lower() == "for":
             continue
@@ -130,6 +130,7 @@ _MESSAGES = [
     re.compile(rf"^(?:send|write|drop|shoot)\s+(?P<who>.+?)\s+an?\s+(?:quick\s+)?(?:(?P<app>{_APP})\s+)?(?:message|text|dm|msg)(?:\s+(?:on|in|over|via)\s+(?P<app2>{_APP}))?{_SAYING}[.!]*$", re.I | re.S),
     re.compile(rf"^(?P<verb>{_VERB})\s+(?P<who>.+?)(?:\s+(?:on|in|over|through|via)\s+(?P<app2>{_APP}))?{_SAYING}[.!]*$", re.I | re.S),
 ]
+_BLANK = re.compile(rf"^(?:send|write) an? (?:{_APP} )?message(?: (?:on|in) (?P<app>{_APP}))?[.!]*$", re.I)  # to whom comes next
 _NOT_WHO = re.compile(r"^(?:me\b.*|you|us|it|this|that|him|her|them|someone|anyone|everyone|back|down|an?\b.*|the (?:essay|code|text).*|my (?:essay|homework).*|is\b.*|from\b.*|when\b.*)$", re.I)
 
 
@@ -145,6 +146,8 @@ def app_key(name: str) -> str:
 def message(text: str, within: str = "") -> Optional[tuple[str, str, str]]:
     """(app, who, what to say) for "message Sam on WhatsApp". `within` is the app you just asked to open."""
     t = text.strip()
+    if m := _BLANK.match(t):
+        return app_key(m["app"] or "") or within or "whatsapp", "", ""
     for rx in _MESSAGES:
         m = rx.match(t)
         if m is None:
@@ -249,7 +252,7 @@ def search(text: str) -> Optional[tuple[str, str]]:
     t = text.strip().rstrip(".!?")
     m = re.match(r"^search\s+(?:on\s+|in\s+)?(?P<s>.+?)\s+for\s+(?P<q>.+)$", t, re.I) or \
         re.match(r"^(?:search(?: for)?|look up|find|play|put on|watch)\s+(?P<q>.+?)\s+(?:on|in)\s+(?P<s>[\w ]+)$", t, re.I) or \
-        re.match(r"^(?P<s>google|youtube)\s+(?P<q>.+)$", t, re.I)
+        re.match(r"^(?P<s>google|youtube)\s+(?P<q>(?!(?:is|was|has|are|does|did|will|says|isn't|wasn't)\b).+)$", t, re.I)
     site = sites.key(m["s"]) if m else None
     return (site, m["q"].strip()) if site in sites.SEARCH and not (site == "gmail" and not re.match("search", t, re.I)) else None
 

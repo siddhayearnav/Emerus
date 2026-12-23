@@ -237,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
     def on_state(st, detail):
         state["state"] = st
         popup.set_state(st, detail)
+        if st == "Error" and guide.out:  # a problem has to be seen
+            show_popup(focus=False)
         refresh_tray()
 
     def on_mic(on):
@@ -262,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
 
     def hide_to_tray():
         """The X: stay in the tray, quiet, until the wake phrase (or a tray click)."""
+        guide.stop()
         popup.hide()
         pipeline.dismiss()
         if pipeline.paused or not pipeline.wake_ok:
@@ -275,7 +278,13 @@ def main(argv: list[str] | None = None) -> int:
 
     def on_reply(text):
         popup.show_reply(text)
-        if not popup.isVisible() and not compose_card.isVisible():  # that card shows it already
+        if corner.isVisible():
+            corner.hide()
+            popup.appear(focus=False)
+        if not (asked["q"] and asked["q"] in text) and not writing["yes"]:
+            asked["q"] = ""
+            guide.finish(popup.picture)  # done, unless this is the question it is showing next to the box
+        if not popup.isVisible() and not compose_card.isVisible() and not guide.out:  # those show it already
             tray.showMessage(APP_NAME, text, logo, 5000)
 
     # A question stays on screen until it's answered, also one about an email or message ("Should I send it?").
@@ -333,8 +342,55 @@ def main(argv: list[str] | None = None) -> int:
     # ---- the email or message you're dictating (optional feature)
     from emerus.ui.compose_card import ComposeCard
 
-    compose_card = ComposeCard(pipeline.compose)
-    pipeline.compose_changed.connect(compose_card.show_draft)
+    from emerus.ui.shark_cursor import CornerShark, SharkCursor, Step, on_screen
+
+    corner = CornerShark()
+    guide = SharkCursor()  # the shark turns into this while something is filled in
+    compose_card = ComposeCard(pipeline.compose, guide)
+    writing = {"yes": False}
+    asked = {"q": ""}  # about the box the fin is at
+
+    def on_compose(d):
+        was, writing["yes"] = writing["yes"], d["open"] and (d["listening"] or d["busy"])
+        if writing["yes"] and not was:
+            guide.begin(*(corner if corner.isVisible() else popup).picture())
+            popup.hide()
+        elif corner.isVisible():
+            popup.appear(focus=False)
+        corner.hide()
+        compose_card.show_draft(d)
+        if was and not writing["yes"]:
+            guide.finish(popup.picture)
+
+    def on_behind(text):
+        """Looking for a chat in WhatsApp, say: there's nothing on screen to point at."""
+        if not compose_card.isVisible() or not guide.out:
+            popup.hide()
+            corner.tell(text, compose_card.geometry() if compose_card.isVisible() else None)
+
+    def on_pointing(rect, question, there):
+        at, asked["q"] = on_screen(rect), ""
+        if at is None or question and not (pipeline.voice_ok and not pipeline.paused):  # you'll type the answer, in the popup
+            there()
+            return
+        if not guide.out or not writing["yes"]:
+            guide.begin(*popup.picture(), quick=True)
+            popup.hide()
+        asked["q"] = question
+        guide.visit(Step(lambda: at, click=not question, act=lambda t: t >= 1 and there(), note=question))
+
+    def on_question_gone():
+        if asked["q"] and not engine.has_pending and not writing["yes"]:
+            asked["q"] = ""
+            guide.finish(popup.picture)  # nobody answered
+
+    question_timer = QTimer()
+    question_timer.timeout.connect(on_question_gone)
+    question_timer.start(1000)
+    pipeline.behind.connect(on_behind)
+    pipeline.pointing.connect(on_pointing)
+    pipeline.compose_changed.connect(on_compose)
+    guide.landed.connect(lambda: popup.appear(focus=False))
     pipeline.compose_copy.connect(app.clipboard().setText)
 
     # ---- floating music island (shows only while music is playing or paused, here or in Spotify)
@@ -508,6 +564,8 @@ def main(argv: list[str] | None = None) -> int:
 
     def show_popup(focus=True):
         """Opened by hand (focus) it has a box to type in. Otherwise it leaves your keyboard alone."""
+        guide.stop()  # there is one shark
+        corner.hide()
         popup.appear(focus)
 
     shown_by_wake = {"yes": False}
@@ -527,6 +585,7 @@ def main(argv: list[str] | None = None) -> int:
     def on_dismiss(what):
         if what == "dismiss":
             pipeline.dismiss()
+            guide.stop()
             popup.hide()
 
     pipeline.action_after.connect(on_dismiss)
@@ -754,6 +813,9 @@ def main(argv: list[str] | None = None) -> int:
         widgets.hide_all()
         island.hide()
         compose_card.hide()
+        guide.stop()
+        corner.hide()
+        question_timer.stop()
         marks.hide()
         bar.hide()
         blocker.stop()  # always put your Windows proxy setting back

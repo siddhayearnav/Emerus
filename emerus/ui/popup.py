@@ -20,7 +20,7 @@ from typing import Callable, Optional
 
 import numpy as np
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QLinearGradient, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from emerus.ui.art import mascot
@@ -462,6 +462,11 @@ class Popup(QWidget):
         if focus:
             self.activateWindow()
             self.input.setFocus()
+
+    def picture(self) -> tuple[QPixmap, QRect, QPoint]:
+        """How it looks, where it is, and the middle of the shark, also while it's hidden."""
+        self.place()
+        return self.grab(), self.geometry(), self.pos() + self.aura.geometry().center()
 
     def changeEvent(self, e):  # noqa: N802
         super().changeEvent(e)

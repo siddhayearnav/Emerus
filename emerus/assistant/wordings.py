@@ -63,6 +63,8 @@ def durations(text: str) -> str:
                lambda m: f"{int(_number(m.group(1) or m.group(2)) * 60 + 30)} seconds", t, flags=re.I)
     t = re.sub(rf"\b({_N})\s+(?:hours?|hrs?)\s+(?:and\s+)?({_N})\s+(?:minutes?|mins?)\b",
                lambda m: plain(_number(m.group(1)) * 60 + _number(m.group(2))), t, flags=re.I)
+    t = re.sub(rf"\b({_N})\s+(?:minutes?|mins?)\s+(?:and\s+)?({_N})\s+(?:seconds?|secs?)\b",
+               lambda m: f"{int(_number(m.group(1)) * 60 + _number(m.group(2)))} seconds", t, flags=re.I)
     t = re.sub(r"\b(?:a\s+)?half\s+(?:an?\s+)?hour\b", "30 minutes", t, flags=re.I)
     t = re.sub(r"\b(?:a\s+)?quarter\s+(?:of\s+an?\s+)hour\b", "15 minutes", t, flags=re.I)
 

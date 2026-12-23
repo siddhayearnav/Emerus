@@ -8,12 +8,13 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget
 
+from emerus.ui.shark_cursor import AURA, SharkCursor, Step
 from emerus.ui.theme import MIC_ON, SURFACE, apply_css, controls_css, load_fonts
-from emerus.ui.widgets import button, icon_button, text
+from emerus.ui.widgets import button, icon_button, set_property, text
 
 CLOSE_AFTER_MS = 4000  # "Sent." stays this long
 
@@ -21,13 +22,16 @@ CLOSE_AFTER_MS = 4000  # "Sent." stays this long
 class ComposeCard(QWidget):
     WIDTH = 420
 
-    def __init__(self, do: Callable[..., None]):
-        """`do(what, *args)` tells the voice thread: typed, send, cancel, park, resume."""
+    def __init__(self, do: Callable[..., None], guide: Optional[SharkCursor] = None):
+        """`do(what, *args)` tells the voice thread: typed, send, cancel, park, resume.
+        `guide` is the shark's fin, which shows each thing being filled in."""
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle("Emerus · Writing")
         self._do = do
+        self.guide = guide
+        self._goal: dict[str, str] = {}  # what each field holds once the fin is done typing
         self._d: dict = {"open": False}
         self._filling = False
         self._moved = False
@@ -35,6 +39,7 @@ class ComposeCard(QWidget):
         apply_css(self, controls_css(load_fonts()) + f"""
             QFrame#compose {{ background: {SURFACE}; border: 1px solid #3a3a3a; border-radius: 14px; }}
             QLabel#micdot {{ background: {MIC_ON}; border-radius: 4px; }}
+            QLineEdit[aimed="true"], QPlainTextEdit[aimed="true"] {{ border-color: {AURA}; }}
             QLabel#asks {{ font-size: 14px; font-weight: 600; }}""")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -94,6 +99,8 @@ class ComposeCard(QWidget):
         v.addLayout(foot)
         self.foot = (self.b_cancel, self.b_mic, self.b_send, self.b_hide)
 
+        for w in (*(f for _, f in self.rows.values()), self.body, self.body.viewport()):
+            w.installEventFilter(self)
         self._push = QTimer(self)
         self._push.setSingleShot(True)
         self._push.setInterval(400)
@@ -109,6 +116,7 @@ class ComposeCard(QWidget):
             self._push.stop()
             if not was.get("open"):
                 return
+            self._rush()
             self.asks.setText(d["note"])
             for w in self.foot:
                 w.setEnabled(False)
@@ -117,6 +125,10 @@ class ComposeCard(QWidget):
             self._bye.start(CLOSE_AFTER_MS)
             return
         self._bye.stop()
+        if not was.get("open"):  # a new one starts empty, not with the last one's text
+            self._goal.clear()
+            for key in (*self.rows, "body"):
+                self._put(key, "")
         for w in self.foot:
             w.setEnabled(not d["busy"])
         mail = d["kind"] == "mail"
@@ -134,19 +146,90 @@ class ComposeCard(QWidget):
             field.setVisible(shown)
             field.setReadOnly(not mail)
             if not field.hasFocus() or not field.isModified():
-                field.setText(values[key])
-        if self.body.toPlainText() != d["body"] and not self._push.isActive():
-            self.body.setPlainText(d["body"])
-            cur = self.body.textCursor()
-            cur.movePosition(cur.MoveOperation.End)
-            self.body.setTextCursor(cur)
-            self.body.ensureCursorVisible()
+                self._fill(key, values[key], show=shown)
+        if not self._push.isActive():
+            self._fill("body", d["body"])
         self._filling = False
         self.asks.setText(d["note"])
         self.asks.setVisible(bool(d["note"]))
         if not self.isVisible():
             self.show()
         self._place()
+        if self.guide is not None and self.guide.out:
+            if d["busy"] and not was.get("busy"):
+                self.guide.visit(Step(lambda: self._spot(self.b_send)))
+            elif d["step"] == "review" and was.get("step") != "review" and self.b_send.isEnabled():
+                self.guide.visit(Step(lambda: self._spot(self.b_send, resting=True), click=False))  # it waits for your yes
+
+    # ------------------------------------------------------------ the fin
+    def _box(self, key: str) -> QWidget:
+        return self.body if key == "body" else self.rows[key][1]
+
+    def _shown(self, key: str) -> str:
+        return self.body.toPlainText() if key == "body" else self.rows[key][1].text()
+
+    def _put(self, key: str, value: str) -> None:
+        if self._shown(key) == value:
+            return
+        was, self._filling = self._filling, True
+        if key == "body":
+            self.body.setPlainText(value)
+            cur = self.body.textCursor()
+            cur.movePosition(cur.MoveOperation.End)
+            self.body.setTextCursor(cur)
+            self.body.ensureCursorVisible()
+        else:
+            self.rows[key][1].setText(value)
+        self._filling = was
+
+    def _fill(self, key: str, value: str, show: bool = True) -> None:
+        """Put a value in, or let the fin click there and type it."""
+        typing = key in self._goal
+        if value == (self._goal[key] if typing else self._shown(key)):
+            return
+        if self.guide is None or not self.guide.out or not show or self._box(key).hasFocus():
+            self._goal.pop(key, None)
+            self._put(key, value)
+            return
+        self._goal[key] = value
+        start: list[str] = []
+
+        def act(t: float) -> None:
+            if self._goal.get(key) is None:
+                return  # you took over
+            if not start:
+                start.append(self._shown(key))
+                set_property(self._box(key), "aimed", True)
+            same = 0
+            for a, b in zip(start[0], value):
+                if a != b:
+                    break
+                same += 1
+            self._put(key, value if t >= 1 else value[:same + round((len(value) - same) * t)])
+            if t >= 1:
+                set_property(self._box(key), "aimed", False)
+                if self._goal[key] == value:
+                    del self._goal[key]
+
+        self.guide.visit(Step(lambda: self._spot(self._box(key)), act=act, takes=min(1.1, 0.15 + len(value) * 0.022)))
+
+    def _rush(self) -> None:
+        """Show everything now: you're about to use the card yourself, or it's done."""
+        if self.guide is not None and self._goal:
+            self.guide.flush()
+        self._goal.clear()
+
+    def _spot(self, w: QWidget, resting: bool = False) -> Optional[QPoint]:
+        if not w.isVisible():
+            return None
+        if w is self.b_send:
+            return w.mapToGlobal(QPoint(w.width() // 2, w.height() - 5 if resting else w.height() // 2))
+        return w.mapToGlobal(QPoint(min(w.width() - 20, 150), min(w.height() // 2, 60)))
+
+    def eventFilter(self, w, e):  # noqa: N802
+        if e.type() in (QEvent.FocusIn, QEvent.MouseButtonPress, QEvent.KeyPress):
+            self._rush()
+        return super().eventFilter(w, e)
 
     def _place(self) -> None:
         self.setFixedWidth(self.WIDTH)
@@ -175,6 +258,7 @@ class ComposeCard(QWidget):
         self._do("typed", "body", self.body.toPlainText())
 
     def _send(self) -> None:
+        self._rush()
         focus = QApplication.focusWidget()
         for key, (_, field) in self.rows.items():
             if field is focus:

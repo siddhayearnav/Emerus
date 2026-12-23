@@ -264,6 +264,8 @@ The popup is just the shark at the top middle of the screen, with a small glassy
 - **Drag it** anywhere. It returns to the top middle the next time Emerus starts.
 - **Ctrl+Alt+Space** opens it from anywhere with a box to type in. Change it in Settings. If another program already uses it, a setup note tells you.
 - **Hide** in the menu (or Esc in the text box) sends Emerus to the tray. It stops talking and only responds again when you say the wake phrase, which also brings the popup back. Reminders and alerts still come through.
+- **While it writes an email or message, the shark turns into a small black fin.** It clicks and fills in each field on the card, waits on Send until you say yes, and then turns back. Your own mouse isn't used, and nothing waits for the animation.
+- **In other apps** the fin goes to each button or box before Emerus clicks or types there, which takes up to about a second. While it fills in a form, it asks about a box right next to it. Keys and scrolling happen at once, without the fin. While Emerus looks for a chat in WhatsApp's own window, a small shark in the corner says so.
 - **The text goes quickly.** About a second after Emerus has said its reply, or once there has been time to read it, only the shark and the microphone dot are left. A question stays until you answer it. You can keep giving requests while the shark is up. Nothing you say is saved.
 
 ## Wake word
