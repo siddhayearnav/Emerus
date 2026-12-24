@@ -14,8 +14,12 @@ from typing import Optional
 
 import numpy as np
 
+from emerus.paths import INSTALLED
+
 log = logging.getLogger("emerus.wake")
 
+# The other wake words' models may not be used commercially, so the installed app comes without them.
+NOT_INSTALLED = "The installed Emerus only listens for Hey Emerus. Choose it in Settings, or use the Talk button."
 FRAME = 1280  # 80 ms at 16 kHz
 PRETTY = {"hey_jarvis": "Hey Jarvis", "alexa": "Alexa", "hey_mycroft": "Hey Mycroft"}
 
@@ -53,7 +57,7 @@ class WakeWord:
         try:
             import openwakeword  # noqa: F401
         except Exception:
-            return False, "Wake word library missing. Run: pip install openwakeword. Use the Talk button meanwhile."
+            return False, NOT_INSTALLED if INSTALLED else "Wake word library missing. Run: pip install openwakeword. Use the Talk button meanwhile."
         if self._model_path() is None:
             return False, f"Wake word model '{self.name_or_path}' not found. Use the Talk button or shortcut."
         return True, f"Wake word ready: say '{self.phrase}'"

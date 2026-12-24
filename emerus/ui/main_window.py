@@ -832,8 +832,9 @@ class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, Contro
         c, cv = self._settings_card("Voice")
         self.cfg_wake = QComboBox()
         self.cfg_wake.setEditable(True)
-        for label, key in (("Hey Emerus / Emerus", "hey_emerus"), ("Hey Jarvis", "hey_jarvis"),
-                           ("Alexa", "alexa"), ("Hey Mycroft", "hey_mycroft")):
+        self.cfg_wake.setEnabled(not paths.INSTALLED)  # it has only one, see audio/wakeword.py
+        words = (("Hey Emerus / Emerus", "hey_emerus"), ("Hey Jarvis", "hey_jarvis"), ("Alexa", "alexa"), ("Hey Mycroft", "hey_mycroft"))
+        for label, key in words[:1] if paths.INSTALLED else words:
             self.cfg_wake.addItem(label, key)
         cur = self.s.get("wake_word")
         i = self.cfg_wake.findData(cur)

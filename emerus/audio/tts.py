@@ -18,6 +18,8 @@ from typing import Iterator, Optional
 
 import numpy as np
 
+from emerus.paths import REPAIR
+
 log = logging.getLogger("emerus.tts")
 
 
@@ -54,7 +56,7 @@ class PiperBackend:
         except Exception:
             return False, "Voice library missing. Run: pip install piper-tts"
         if not self.voice_path.is_file():
-            return False, f"Voice not found at {self.voice_path}. Run scripts\\setup.ps1 -DownloadModels."
+            return False, f"Voice not found at {self.voice_path}. {REPAIR}"
         cfg = self.voice_path.with_suffix(self.voice_path.suffix + ".json")
         if not cfg.is_file():
             return False, f"Voice config missing: {cfg.name} must sit next to the .onnx file."
@@ -85,7 +87,7 @@ class KokoroBackend:
             return False, "Kokoro voice library missing. Run: pip install kokoro-onnx"
         for name in (KOKORO_MODEL, KOKORO_VOICES):
             if not (self.folder / name).is_file():
-                return False, f"Voice file not found: {self.folder / name}. Run scripts\\setup.ps1 -DownloadModels."
+                return False, f"Voice file not found: {self.folder / name}. {REPAIR}"
         return True, f"Voice ready ({self.voice})"
 
     def load(self) -> None:

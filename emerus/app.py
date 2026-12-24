@@ -32,6 +32,166 @@ def _fix_windowless_streams() -> None:
             setattr(sys, f"__{name}__", getattr(sys, name))
 
 
+def _self_test(stt, tts) -> int:
+    """Does everything that was bundled really work? Emerus says a sentence to itself, in memory: no microphone, no sound."""
+    import importlib
+
+    import numpy as np
+
+    bad = 0
+    for name in ("sounddevice", "mutagen", "recurring_ical_events", "comtypes.client", "winrt.windows.media.control", "PySide6.QtMultimedia", "PySide6.QtSvg"):
+        try:
+            importlib.import_module(name)
+        except Exception as e:
+            bad += 1
+            print(f"[!!] {name}: {e!r}")
+    try:
+        import recurring_ical_events
+        from zoneinfo import ZoneInfo
+
+        ZoneInfo("Asia/Kolkata"), recurring_ical_events.of  # noqa: B018
+        from emerus.control.windows import Windows
+
+        Windows()._uia._run(lambda: True)
+    except Exception as e:
+        bad += 1
+        print(f"[!!] calendar or app control: {e!r}")
+    try:
+        tts.load()
+        stt.load()
+        audio, rate = tts.render("Remind me to call Maya tomorrow at nine in the morning.")
+        x = np.interp(np.arange(0, len(audio), rate / 16000), np.arange(len(audio)), audio.astype(np.float32) / 32768.0).astype(np.float32)
+        heard = stt.transcribe(np.concatenate([np.zeros(8000, np.float32), x, np.zeros(8000, np.float32)]))
+        good = "remind me to call" in heard.lower()
+        bad += not good
+        print(f"[{'ok' if good else '!!'}] Said a sentence and understood: {heard}")
+        print(f"[{'ok' if stt._names else '!!'}] Second listen for names")
+        bad += stt._names is None
+    except Exception as e:
+        bad += 1
+        print(f"[!!] Speech: {e!r}")
+    print("Everything works." if not bad else f"{bad} problem(s).")
+    return 1 if bad else 0
+
+
+def _self_test_recording() -> int:
+    """Records a small window of its own with a quiet tone as laptop sound, checks the video and deletes it. No microphone."""
+    import tempfile
+    from datetime import datetime
+    from pathlib import Path
+
+    import numpy as np
+    import sounddevice as sd
+    from PySide6.QtCore import QEventLoop, Qt, QTimer, QUrl
+    from PySide6.QtMultimedia import QAudioDecoder, QAudioFormat, QMediaPlayer, QVideoSink
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from emerus import screen_recorder, screen_sound
+
+    app = QApplication(sys.argv[:1])
+
+    def wait(ms, *signals):
+        got, loop = [], QEventLoop()
+        for s in signals:
+            s.connect(lambda *a: (got.append(a), loop.quit()))
+        QTimer.singleShot(ms, loop.quit)
+        loop.exec()
+        return got[0] if got else None
+
+    window = QWidget(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus)
+    window.setAttribute(Qt.WA_ShowWithoutActivating)
+    window.setStyleSheet("background: rgb(30, 160, 60)")
+    window.setGeometry(app.primaryScreen().availableGeometry().x() + 40, app.primaryScreen().availableGeometry().y() + 40, 320, 240)
+    window.show()
+    wait(500)
+    scale = window.devicePixelRatioF()
+    rect = tuple(round(v * scale) for v in window.geometry().getRect())
+    good = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        r = screen_recorder.ScreenRecorder()
+        r.start(rect, Path(folder), datetime.now(), {screen_sound.LAPTOP})
+        if wait(20_000, r.started, r.failed) != ():
+            print("[!!] The recording didn't start")
+            return 1
+        t = np.arange(int(48_000 * 1.5)) / 48_000
+        sd.play((0.01 * np.sin(2 * np.pi * 1000 * t)).astype(np.float32), 48_000)
+        QTimer.singleShot(2500, r.stop)
+        saved = wait(20_000, r.saved, r.failed)
+        window.close()
+        if not saved or len(saved) != 3:
+            print(f"[!!] No video: {saved}")
+            return 1
+        path = saved[0]
+        good[f"Saved a video of {saved[1]:.1f} seconds, {path.stat().st_size // 1024} KB"] = saved[1] > 1 and not saved[2]
+        player, sink = QMediaPlayer(), QVideoSink()
+        player.setVideoSink(sink)
+        seen = []
+        sink.videoFrameChanged.connect(lambda f: seen.append(f.toImage()) if f.isValid() else None)
+        player.setSource(QUrl.fromLocalFile(str(path)))
+        player.play()
+        wait(1500)
+        player.stop()
+        player.setSource(QUrl())
+        c = seen[-1].pixelColor(20, 20).getRgb()[:3] if seen else None
+        good[f"It shows the test window (color {c})"] = c is not None and abs(c[0] - 30) < 25 and abs(c[1] - 160) < 25 and abs(c[2] - 60) < 25
+        form = QAudioFormat()
+        form.setSampleRate(48_000)
+        form.setChannelCount(1)
+        form.setSampleFormat(QAudioFormat.Int16)
+        decoder, pieces = QAudioDecoder(), []
+        decoder.setAudioFormat(form)
+        decoder.setSource(QUrl.fromLocalFile(str(path)))
+        decoder.bufferReady.connect(lambda: pieces.append(np.frombuffer(bytes(decoder.read().constData()), np.int16)))
+        decoder.start()
+        wait(10_000, decoder.finished)
+        x = np.concatenate(pieces).astype(np.float64) if pieces else np.zeros(48_000)
+        power = np.abs(np.fft.rfft(x))
+        hz = np.fft.rfftfreq(len(x), 1 / 48_000)
+        near = (hz > 990) & (hz < 1010)
+        around = (hz > 800) & (hz < 1200) & ~near
+        good[f"It has the laptop's sound (tone {power[near].max():.0f}, around it {np.median(power[around]):.0f})"] = power[near].max() > 20 * max(1.0, np.median(power[around]))
+        decoder.setSource(QUrl())
+        wait(200)
+    for what, ok in good.items():
+        print(f"[{'ok' if ok else '!!'}] {what}")
+    return 0 if all(good.values()) else 1
+
+
+def _quit_running() -> int:
+    """Ask the running Emerus to quit and wait until it's gone, so its files can be replaced or removed."""
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtNetwork import QLocalSocket
+
+    _app = QCoreApplication(sys.argv[:1])  # noqa: F841 - Qt needs one
+    sock = QLocalSocket()
+    sock.connectToServer(paths.instance_name())
+    if sock.waitForConnected(300):
+        sock.write(b"quit")
+        sock.waitForBytesWritten(1000)
+        pid = bytes(sock.readAll()) if sock.waitForReadyRead(5000) else b""
+        if not pid.isdigit():
+            return 1  # an older Emerus, which can't be asked
+        if sys.platform == "win32":
+            import ctypes
+
+            k = ctypes.windll.kernel32
+            k.OpenProcess.restype, k.WaitForSingleObject.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_ulong]
+            running = k.OpenProcess(0x00100000, False, int(pid))  # SYNCHRONIZE
+            if running and k.WaitForSingleObject(running, 20_000):
+                return 1
+        return 0
+    if paths.db_path().is_file():  # it isn't running, but it may have crashed while it blocked sites
+        from emerus.focus.siteblock import SiteBlocker
+        from emerus.storage.db import Database
+        from emerus.storage.settings import Settings
+
+        db = Database(paths.db_path())
+        settings = Settings(db)
+        SiteBlocker(lambda d: settings.set("lockin_saved_proxy", d), lambda: settings.get("lockin_saved_proxy")).recover()
+        db.close()
+    return 0
+
+
 FALLBACK_HOTKEYS = ["Ctrl+Alt+E", "Ctrl+Shift+Space", "Ctrl+Alt+J"]
 
 
@@ -41,11 +201,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--text-only", action="store_true", help="Don't load voice components")
     ap.add_argument("--check", action="store_true", help="Print component status and exit")
+    ap.add_argument("--self-test", action="store_true", help="Load everything, let Emerus listen to its own voice, and exit")
+    ap.add_argument("--self-test-recording", action="store_true", help="Record a small test window with laptop sound, check the video, and exit")
+    ap.add_argument("--quit", action="store_true", help="Close the running Emerus, for the installer")
     args = ap.parse_args(argv)
     _setup_logging(args.debug)
 
     # First thing: block any outbound network from this process.
     netguard.install()
+
+    if args.quit:
+        return _quit_running()
+    if args.self_test_recording:
+        return _self_test_recording()
 
     from emerus.assistant.engine import Engine
     from emerus.assistant.llm import OllamaClient
@@ -87,6 +255,9 @@ def main(argv: list[str] | None = None) -> int:
             llm = OllamaClient(s("ollama_host"), s("ollama_model"))
         except ValueError as e:
             llm_error = str(e)
+
+    if args.self_test:
+        return _self_test(stt, tts or TextToSpeech.from_settings(paths.models_dir(), s))
 
     if args.check:
         print(f"{APP_NAME} {__version__}")
@@ -144,15 +315,15 @@ def main(argv: list[str] | None = None) -> int:
 
     # Single instance via a local named pipe (no network). A second launch opens the popup.
     sock = QLocalSocket()
-    sock.connectToServer("emerus-single-instance")
+    sock.connectToServer(paths.instance_name())
     if sock.waitForConnected(300):
         sock.write(b"show")
         sock.flush()
         sock.waitForBytesWritten(300)
         return 0
-    QLocalServer.removeServer("emerus-single-instance")
+    QLocalServer.removeServer(paths.instance_name())
     server = QLocalServer()
-    server.listen("emerus-single-instance")
+    server.listen(paths.instance_name())
 
     if not QSystemTrayIcon.isSystemTrayAvailable():
         QMessageBox.critical(None, APP_NAME, "No system tray is available on this desktop.")
@@ -733,7 +904,24 @@ def main(argv: list[str] | None = None) -> int:
     tray.activated.connect(lambda reason: toggle_popup() if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick) else None)
     tray.show()
 
-    server.newConnection.connect(lambda: (server.nextPendingConnection(), show_popup()))
+    def called():
+        """Emerus was started a second time, or the installer needs it to close."""
+        sock = server.nextPendingConnection()
+
+        def read():
+            if bytes(sock.readAll()) == b"quit":
+                sock.write(str(os.getpid()).encode())
+                sock.waitForBytesWritten(1000)
+                app.quit()
+            else:
+                show_popup()
+
+        sock.disconnected.connect(sock.deleteLater)
+        sock.readyRead.connect(read)
+        if sock.bytesAvailable():
+            read()
+
+    server.newConnection.connect(called)
 
     hotkey = GlobalHotkey(app, on_hotkey, hwnd=int(popup.winId()))
     ok, msg = hotkey.register(settings.get("hotkey"))

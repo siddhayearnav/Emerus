@@ -19,7 +19,8 @@ import numpy as np
 
 from emerus.assistant.artists import key
 from emerus.audio.load import ProcessorLoad
-from emerus.audio.smaller import faster_copy
+from emerus.audio.smaller import faster_copy, small_copy
+from emerus.paths import REPAIR
 
 log = logging.getLogger("emerus.stt")
 
@@ -63,11 +64,8 @@ class SpeechToText:
             import pywhispercpp  # noqa: F401
         except Exception:
             return False, "Speech recognition library missing. Run: pip install pywhispercpp"
-        if not self.model_path.is_file():
-            return False, (
-                f"Speech model not found at {self.model_path}. "
-                "Run scripts\\setup.ps1 -DownloadModels, or download a ggml model from the whisper.cpp project."
-            )
+        if not self.model_path.is_file() and not small_copy(self.model_path).is_file():  # the installed app has only the small one
+            return False, f"Speech model not found at {self.model_path}. {REPAIR}"
         return True, f"Speech recognition ready ({self.model_path.name})"
 
     def load(self) -> None:

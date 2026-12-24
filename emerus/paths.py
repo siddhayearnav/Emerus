@@ -15,9 +15,19 @@ from __future__ import annotations
 
 import os
 import sys
+import zlib
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
+INSTALLED = bool(getattr(sys, "frozen", False))  # the installed app, not the project folder run with Python
+# What to do when a program file is missing.
+REPAIR = "Install Emerus again to repair it." if INSTALLED else "Run scripts\\setup.ps1 -DownloadModels."
+
+
+def instance_name() -> str:
+    """The local pipe that keeps Emerus to one copy per set of data."""
+    folder = os.environ.get("EMERUS_DATA_DIR")
+    return "emerus-single-instance" + (f"-{zlib.crc32(str(Path(folder).resolve()).lower().encode()):08x}" if folder else "")
 
 
 def data_dir() -> Path:

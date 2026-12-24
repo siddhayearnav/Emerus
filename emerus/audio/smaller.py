@@ -23,12 +23,18 @@ BLOCK = 32  # numbers that share one scale
 KEEP = {"encoder.positional_embedding", "decoder.positional_embedding"}  # whisper.cpp wants these in full
 
 
+def small_copy(model: Path) -> Path:
+    return model.with_name(f"{model.stem}-q8_0.bin")
+
+
 def faster_copy(model: Path) -> Path:
     """The faster copy of `model`, made now if there is none. The original if that isn't possible."""
     model = Path(model)
-    copy = model.with_name(f"{model.stem}-q8_0.bin")
+    copy = small_copy(model)
     if model.stem.endswith(("-q8_0", "-q5_0", "-q5_1")):
         return model
+    if copy.is_file() and not model.is_file():
+        return copy
     try:
         if copy.is_file() and copy.stat().st_mtime >= model.stat().st_mtime:
             return copy
