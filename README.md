@@ -4,6 +4,8 @@
 
 A private desktop assistant for Windows. You talk to it (or type), and it sets reminders and alarms, controls your music, records your screen, sorts your files, and writes emails and messages for you. Speech recognition, the language model and the voice all run on your PC. Emerus blocks its own network access, except to your own calendar and your own Gmail if you choose to link them.
 
+**Website:** [heyemerus.vercel.app](https://heyemerus.vercel.app)
+
 Read [PRIVACY.md](PRIVACY.md) for exactly what is processed, what is stored and the known limits.
 
 **Status:** still in development. To try it, see [Installing Emerus](#installing-emerus). Using other apps by voice is off by default, and filling in forms is experimental.
