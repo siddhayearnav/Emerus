@@ -14,7 +14,7 @@ after "Hey Emerus": see said_to_emerus().
 from __future__ import annotations
 
 import re
-from typing import Callable, Iterable, Optional, Union
+from typing import Callable, Optional, Union
 
 from emerus.assistant.timeparse import WHEN_RE
 

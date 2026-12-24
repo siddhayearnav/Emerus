@@ -1,7 +1,6 @@
 """Ending lock-in by voice and by typing. Said on its own, "unlock" often comes out of the speech model as "And lock."."""
 from datetime import datetime
 
-import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")

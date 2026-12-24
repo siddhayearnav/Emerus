@@ -6,6 +6,6 @@ A shark-mouth plane nose in pixel art. Emerus loads these for the tray, the wind
 - `processing-2.png`, `speaking-2.png`: the second drawing. Emerus swaps between the two while it works or speaks.
 - `small/`: the same faces as simple 16x16 drawings, for the tray and other small places.
 - `logo.png`: the logo on its black tile, for documents.
-- `emerus.ico`: the Windows icon file, 16 to 256 px. Nothing uses it yet. It's ready for a desktop shortcut or an installed app.
+- `emerus.ico`: the Windows icon file, 16 to 256 px, for the installed app and the setup file.
 
 To use other art, replace the files, including the ones in `small/` and the `-2` ones. Drawings up to 64 px are enlarged by whole numbers so the pixels stay sharp. Larger images (512x512 or more, transparent background) are scaled smoothly.

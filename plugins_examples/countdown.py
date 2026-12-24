@@ -3,7 +3,6 @@
 Shows the two ctx helpers most plugins need: ctx.now() and ctx.add_reminder().
 """
 
-import re
 from datetime import date
 
 NAME = "Countdown"

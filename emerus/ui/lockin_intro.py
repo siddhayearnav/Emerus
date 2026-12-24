@@ -143,12 +143,6 @@ class LockInIntro(QWidget):
         self.show()
         self.raise_()
 
-    def render_at(self, ms: int, style: str | None = None) -> None:
-        """Jump to a moment (used for screenshots and tests)."""
-        self._set_grid(self.width(), self.height(), self.devicePixelRatioF())
-        self._pic = self._get_effect(style or self.style_now()).frame(ms)
-        self.update()
-
     def _step(self) -> None:
         t = self._clock.elapsed()
         if self._maker.failed or _esc_down():

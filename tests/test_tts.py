@@ -4,7 +4,6 @@ import types
 import numpy as np
 import pytest
 
-from emerus.audio import tts
 from emerus.audio.tts import (KOKORO_PACE, OPENINGS, PAUSE, KokoroBackend, PiperBackend, TextToSpeech, speech_pieces,
                               split_sentences, trim_silence)
 from emerus.storage.settings import DEFAULTS

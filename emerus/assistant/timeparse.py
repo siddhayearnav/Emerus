@@ -364,10 +364,6 @@ def resolve(w: When, now: datetime) -> Resolution:
     return Resolution(w, dt=dt)
 
 
-def find_when_spans(text: str) -> list[tuple[int, int]]:
-    return [(m.start(), m.end()) for m in WHEN_RE.finditer(text)]
-
-
 def strip_when(text: str) -> str:
     """Remove time expressions from a sentence, leaving the reminder subject."""
     out = WHEN_RE.sub(" ", text)

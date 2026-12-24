@@ -4,7 +4,6 @@ from pathlib import Path
 import pytest
 
 from emerus.assistant.people import People
-from emerus.assistant.understand import Understanding
 from emerus.compose import address, talk
 from test_misheard import APPS, does, eng, shared  # noqa: F401
 from test_wordings import understood

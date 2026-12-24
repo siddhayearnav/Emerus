@@ -66,11 +66,6 @@ def parse_rule(text: str, now: Optional[datetime] = None) -> Optional[str]:
     return "days:" + ",".join(str(d) for d in days)
 
 
-def strip_rule(text: str) -> str:
-    out = REPEAT_RE.sub(" ", text or "")
-    return re.sub(r"\s+", " ", out).strip(" ,.")
-
-
 def rule_days(rule: str) -> set[int]:
     if rule == "daily":
         return set(range(7))

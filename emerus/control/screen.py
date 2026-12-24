@@ -5,7 +5,7 @@ from __future__ import annotations
 import difflib
 import re
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable
 
 BUTTON, LINK, BOX, CHECK, RADIO, TAB, ITEM, MENU, COMBO = "button", "link", "box", "checkbox", "option", "tab", "item", "menu", "list"
 

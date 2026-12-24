@@ -45,7 +45,6 @@ class DictationPad(QWidget):
         super().__init__()
         self._start, self._stop, self._set_text, self._clear, self._answer = start, stop, set_text, clear, answer
         self._active = False
-        self._dirty = False  # changed since the last save
         self._programmatic = False
         self.setObjectName("pad")
         self.setWindowTitle("Emerus · Dictation pad")
@@ -154,7 +153,6 @@ class DictationPad(QWidget):
         cur.movePosition(cur.MoveOperation.End)
         self.edit.setTextCursor(cur)
         self._programmatic = False
-        self._dirty = bool(text)
         self._update_count()
 
     def show_prompt(self, question: str) -> None:
@@ -176,7 +174,6 @@ class DictationPad(QWidget):
         self.banner_dot.setStyleSheet(f"background: {STATE_COLORS[state]}; border-radius: 4px;")
 
     def mark_saved(self, where: str) -> None:
-        self._dirty = False
         self.tabname.setText(Path(where.replace("\\", "/")).name)
         self.b_yes.hide()
         self.b_no.hide()
@@ -194,7 +191,6 @@ class DictationPad(QWidget):
         self._update_count()
         if self._programmatic:
             return
-        self._dirty = True
         self._push.start()
 
     def _save_dialog(self) -> None:
@@ -222,7 +218,6 @@ class DictationPad(QWidget):
         self._programmatic = True
         self.edit.clear()
         self._programmatic = False
-        self._dirty = False
         self.tabname.setText("Unsaved note")
         self.banner.hide()
         self._update_count()

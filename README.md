@@ -2,11 +2,35 @@
 
 # Emerus
 
-A private desktop assistant for Windows. You talk to it (or type), and it sets reminders, tells you what's coming up, and controls music from your own music folder. Speech recognition, the language model and the voice all run on your PC. Emerus blocks its own network access, except to your own calendar if you choose to link it.
+A private desktop assistant for Windows. You talk to it (or type), and it sets reminders and alarms, controls your music, records your screen, sorts your files, and writes emails and messages for you. Speech recognition, the language model and the voice all run on your PC. Emerus blocks its own network access, except to your own calendar and your own Gmail if you choose to link them.
 
 Read [PRIVACY.md](PRIVACY.md) for exactly what is processed, what is stored and the known limits.
 
-**Status:** still in development. There's no installer yet, so you set it up from source (see [Setup](#setup)). Using other apps by voice is off by default, and filling in forms is experimental.
+**Status:** still in development. To try it, see [Installing Emerus](#installing-emerus). Using other apps by voice is off by default, and filling in forms is experimental.
+
+## Installing Emerus
+
+You need Windows 10 or 11 (64-bit), about 400 MB of free space, and a microphone if you want to talk to it. You don't need Python, administrator rights or an account with Emerus.
+
+1. Download [Emerus-Setup-0.6.0.exe](https://github.com/siddhayearnav/Emerus/releases/download/v0.6.0/Emerus-Setup-0.6.0.exe) (about 195 MB). Newer versions, when there are any, are on the [releases page](https://github.com/siddhayearnav/Emerus/releases/latest).
+2. Open the file. The setup file isn't signed, so Windows may say "Windows protected your PC". If you downloaded it from this page, choose **More info**, then **Run anyway**.
+3. Follow the steps. You can choose to start Emerus when you sign in to Windows, and to put an icon on the desktop.
+4. Say "Hey Emerus", or click the shark in the system tray and type.
+
+If Windows says that **Smart App Control** blocked the file, there's no "Run anyway" for a single app. Use [Running from source](#running-from-source) instead of turning that protection off.
+
+**First things to do**
+
+- If it can't hear you, open Windows **Settings > Privacy & security > Microphone** and turn on **Let desktop apps access your microphone**.
+- Open the Emerus window from the tray icon and look at **Features**. Most of them are off until you switch them on.
+- For your own music, choose your music folder in **Settings**. Spotify needs its desktop app, signed in.
+- Optional: install [Ollama](https://ollama.com/download) and run `ollama pull llama3.2:3b` (about 2 GB). It helps with unusual wording. Everything in the tables below works without it.
+
+**Updating:** download the newer setup file and open it. It closes Emerus, replaces the program and keeps your reminders and settings.
+
+**Removing it:** Windows **Settings > Apps > Installed apps > Emerus > Uninstall**. Your reminders and settings stay in `%USERPROFILE%\.emerus` until you delete that folder.
+
+**What's different from running the source:** the installed app has one voice (Joe) and listens only for "Hey Emerus". The other voices and wake words have stricter licences or would make the download much bigger.
 
 ## What it can do
 
@@ -18,9 +42,11 @@ Read [PRIVACY.md](PRIVACY.md) for exactly what is processed, what is stored and 
 | "Delete the reminder to call Maya" | Asks you to confirm first |
 | "Play Coldplay" / "Play some music" | Plays matching files from your music folder |
 | "Open Spotify and play Blinding Lights" / "Play Drake on Spotify" | Finds the song in your Spotify app and starts it (see [Music](#music)) |
+| "Play my gym playlist" / "Play my liked songs" / "Shuffle my party playlist" | Finds your playlist in the Spotify app and starts it |
 | "Close Spotify" / "Quit Chrome and Discord" | Closes the app the way its X button does, so it can still ask about unsaved work |
 | "Lock in for an hour and play lofi" | Does several things in one go |
-| "Pause the music" / "Resume" / "Next" / "Stop" / "Volume up" | Controls playback |
+| "Pause the music" / "Resume" / "Next" / "Previous song" / "Start this song over" / "Stop" | Controls playback |
+| "Volume up" / "Set the volume to 40" | Changes the volume |
 | "Stop listening" | Pauses Emerus (mic off). Click the mic to turn it back on |
 | "What time is it?" / "What's the date?" / "What can you do?" | Answers |
 | "Set a timer for 10 minutes" / "Let me know when 30 seconds is up" | Counts down and tells you |
@@ -33,6 +59,8 @@ Read [PRIVACY.md](PRIVACY.md) for exactly what is processed, what is stored and 
 | "Remind me to stand up every weekday at 8 am" / "Remind me to call mom every Monday and Thursday at 6 pm" | Saves a repeating reminder (every day, weekdays, weekends, or the days you name). Deleting it stops the whole series |
 | "Set an alarm for 7 am" / "Wake me up at 6:30 tomorrow" | Saves it as an alarm (a reminder that says "Alarm"). If that time has passed today, it means tomorrow |
 | Right after making or hearing a reminder: "Move that to 5pm" / "Push it back an hour" / "Make it 30 minutes earlier" / "Move it to Friday" | Moves it. "5pm" keeps the day, "Friday" keeps the time. Works for deadlines too |
+| "Move the vitamins one to 9 am" / "Move my 5 pm reminder to 6 pm" | Moves an older reminder or deadline. If several fit, it asks which |
+| "Set an alarm for 7, no wait, 8 am" / "Open Chrome, I mean Spotify" | Uses the correction. Emails, messages and text you dictate stay as you said them |
 | "Cancel it" / "Scrap that" | Deletes the reminder you just made, after you say yes |
 | "Snooze" / "Snooze for 5 minutes" | After a reminder goes off: reminds you again (10 minutes if you don't say) |
 
@@ -49,7 +77,7 @@ Turn these on in the Emerus window, under **Features**.
 | Emails and messages | "Send an email to Maya with Sam as cc, the subject is lab notes" / "Open Brave, then Gmail and draft it" / "Open WhatsApp and message Sam" | Writes down what you say, reads it back and sends it after your yes (see below) |
 | | "Attach my lab report" / "Send my essay to Maya by email" / "Remove the attachment" | Finds the file in your search folders, says its name and adds it to the email |
 | | "Open the physics squad group on WhatsApp" / "Drop a message in the book club group" | Opens a person's chat or a group, or opens it and writes down your message |
-| Websites | "Open YouTube" / "Open Brave then YouTube and play lofi" / "Search Google for flights" | Opens a site from a fixed list in your browser. Uses the App launcher switch |
+| Websites | "Open YouTube" / "Open Brave then YouTube and play lofi" / "Search Google for flights" / "Search YouTube for lofi" | Opens a site from a fixed list in your browser. Uses the App launcher switch |
 | Daily brief | "Brief me" / "What's my day?" | Today's reminders and this week's deadlines |
 | | (automatic) | Once a day at the time you pick (default 8:00 AM), as a notification, read out loud if you want. If your PC was off at that time, it runs when Emerus starts, up to 4 hours later |
 | App launcher | "Open Spotify" / "Launch VS Code" | Opens the program, but only if you added it to your approved list in **Features > App launcher** (file picker, .exe or shortcut). **Find my most-used apps** there suggests the ones you use most, from the counts Windows keeps, Store apps and Epic or Steam games included; you choose which to add. Anything else gets "isn't on your approved app list". If two names match, it asks which |
@@ -68,11 +96,11 @@ Turn these on in the Emerus window, under **Features**.
 | | "New line" / "New paragraph" / "Scratch that" | Edits the pad |
 | | "Save as plant ideas in documents" | Reads back the full path ("Save as C:\Users\you\Documents\plant ideas.txt?") and saves only after you say yes. Only into folders on your approved list (Documents and Desktop by default, edit in Features). Won't overwrite an existing file unless you say "replace" |
 | | "Stop dictation" | Leaves dictation. The text stays in the pad until you clear it or quit Emerus |
-
 | Pomodoro timer | "Start a pomodoro" / "Start a 50 minute pomodoro for 3 rounds" | Focus rounds with breaks (25/5 by default, a long break every 4th round). Emerus says when to break and when to get back to it, and locks in during focus rounds if lock-in mode is on. The **Focus** page has Start/Skip/Stop and the lengths |
 | | "Skip the break" / "How much time is left on the pomodoro?" / "Stop the pomodoro" | Does that |
 | Focus stats | "Focus stats" / "How much did I focus today?" / "How much did I focus last week?" | Totals from finished pomodoro rounds and lock-ins you started. The Focus page shows a chart of this week. A weekly report arrives on Monday mornings (switch off on the Focus page) |
 | Routines | "Start work mode" / "Run work mode" / just "work mode" | Runs the steps you saved, in order, for example: open VS Code, lock in for 50 minutes, play lofi. Steps are written the way you'd say them and use the built-in phrases. A routine can also run by itself (for example weekdays at 8:30). Set them up in **Features > Routines** |
+| | "Make a routine called study time that locks in for 20 minutes and then plays lofi" | Reads the routine back and saves it after your yes. Set the time it runs by itself in the Emerus window |
 | | "What routines do I have?" | Lists them |
 | File and notes search | "Find my physics notes from last week" / "Where is my resume?" / "Search for titration" | Searches file names and text inside documents in the folders you approved (Documents and Desktop by default). Understands "notes", "PDF", "slides", "spreadsheet", "photos", and "today", "yesterday", "this/last week", "this/last month". Then say "open 1" or "show 2 in its folder". Never opens programs or scripts |
 | File sorting (on, with a switch) | "Clean up my downloads" / "Sort my desktop" / "Organize my documents by month" | Tells you how many files would go into which folder (Pictures, PDFs, Installers and so on) and waits for your yes. Loose files only: folders, shortcuts and unknown types stay. Never deletes or replaces a file |
@@ -182,7 +210,11 @@ def handle(text, match, ctx):
 
 Before a plugin runs you have to switch Plugins on and approve that file. Emerus remembers the file's fingerprint, so if the file changes it stops loading until you approve it again. Built-in phrases always win, so a plugin can't take over a command Emerus already knows. A plugin is ordinary Python with the same access to your files as Emerus, so approve only files you wrote or have read. See [PRIVACY.md](PRIVACY.md).
 
-## Requirements
+## Running from source
+
+For changing the code, or if the setup file doesn't work on your PC.
+
+### Requirements
 
 - Windows 10 or 11 (64-bit)
 - Python 3.11, 3.12 or 3.13 (3.12 recommended) from python.org
@@ -192,9 +224,9 @@ Before a plugin runs you have to switch Plugins on and approve that file. Emerus
 
 No administrator rights are needed for anything below.
 
-## Setup
+### Setup
 
-Clone or download this repository, open PowerShell in its folder and run:
+On this page, choose **Code > Download ZIP** and unpack it, or clone the repository. Open PowerShell in that folder and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -DownloadModels
@@ -219,11 +251,7 @@ ollama pull llama3.2:3b
 
 Without Ollama, Emerus still handles every phrase in the table above using its built-in phrase matching. The model only helps with unusual wording.
 
-### Windows microphone permission
-
-If the popup says it can't open the microphone, go to **Settings > Privacy & security > Microphone** and turn on **Let desktop apps access your microphone**.
-
-## Running
+### Starting it
 
 Double-click `run_emerus.bat`. Emerus starts in the system tray and shows its bar.
 
@@ -242,6 +270,12 @@ Double-click `run_emerus.bat`. Emerus starts in the system tray and shows its ba
 
 To start Emerus when you sign in, press Win+R, type `shell:startup`, and put a shortcut to `run_emerus.bat` in that folder.
 
+Close the installed Emerus first if you have it. Both use the same data, and only one can run at a time.
+
+### Building the setup file
+
+`packaging/build.ps1` makes `dist\Emerus-Setup-<version>.exe`. It needs PyInstaller in `.venv`, [Inno Setup 7](https://jrsoftware.org/isdl.php) and the downloaded models. The bark recordings are left out unless you add them yourself.
+
 ## The Emerus window
 
 Open it from the tray icon (**Open Emerus window**) or the settings button on the card. Closing it keeps Emerus running in the tray.
@@ -250,9 +284,9 @@ Open it from the tray icon (**Open Emerus window**) or the settings button on th
 - **Reminders**: add reminders with a date picker, see what's coming up, delete one.
 - **Deadlines**: the same for deadlines, with "time left" badges. Shows a switch-on card while the tracker is off.
 - **Focus**: the Pomodoro timer (start, skip, stop, lengths, lock in during focus rounds) and a chart of this week's focus time.
-- **Features**: on/off switches for the deadline tracker (and which alerts), the daily brief (time, read aloud), the wake word, spoken replies, the local language model and the smart popup size.
+- **Features**: an on/off switch and the options for every optional feature above, the desktop widgets, the music island, Spotify and the wake word.
 - **Commands**: your own phrases for modes and commands.
-- **Settings**: shortcut, push to talk, start hidden, wake word, microphone, Ollama model, music folder.
+- **Settings**: shortcut, push to talk, start hidden, wake word, microphone, voice, names to spell your way, screen recording sound, outline color, Ollama model, music folder.
 - **Privacy**: what's stored and where, network status (including any blocked attempts), and buttons to delete all reminders, deadlines, focus history or the search index.
 
 ### Appearance
@@ -299,6 +333,8 @@ Settings are saved locally in `%USERPROFILE%\.emerus\emerus.db`. Change them in 
 ```
 emerus/
   app.py               startup, tray, wiring, reminder scheduler
+  screen_recorder.py   records the screen; screen_sound.py adds laptop sound and the microphone
+  screenshot.py        one picture of the screen
   netguard.py          blocks outbound network from the Emerus process
   plugins.py           optional plugins: discovery, fingerprint approval, loading, matching
   handoff.py           phone handoff (hidden for now: AVAILABLE = False, never starts)
@@ -334,14 +370,15 @@ emerus/
     wakeword.py        openWakeWord
   calendar/            optional calendar link: remote.py is the only code that goes online, secret.py encrypts the
                        link, service.py opens and closes the network guard, talk.py understands requests
-  music/player.py      narrow music interface + local player
+  music/               player.py plays your folder, spotify.py works the Spotify app, now_playing.py says what's on, covers.py finds covers
   storage/db.py        SQLite: settings and reminders only
   storage/settings.py  defaults (network off)
   ui/                  popup (the shark), menu.py (right-click options), main window (extras.py: Focus page and the newer
                        Features cards), shared pieces (widgets.py), dictation pad, theme and fallback Inter font,
                        logo and mascot (art.py, mascot/), tray icons, global shortcut, desktop detection
 plugins_examples/      two example plugins (coin flip and dice, countdown)
-scripts/setup.ps1      one-time setup
+scripts/setup.ps1      one-time setup from source
+packaging/             builds the Windows setup file
 tests/                 unit tests for parsing, validation, reminders, network guard
 ```
 
@@ -378,3 +415,9 @@ The bark recordings for the dogs easter egg (`emerus/ui/barks/*.wav`) aren't in 
 - **"Model ... is not installed"**: run `ollama pull llama3.2:3b`, or pick another local model in Settings.
 - **Shortcut doesn't work**: another app owns it. Choose a different one in Settings.
 - **No sound from replies**: check the Voice line in the popup's status list, and your default output device.
+
+## Licence
+
+Emerus is free software under the [GNU General Public License](LICENSE), version 3 or later. You may use, change and pass it on. If you pass it on, changed or not, the people who get it must also get the source code and the same rights. It comes without any warranty.
+
+The setup file also contains other people's work. Their licences are in `THIRD-PARTY-NOTICES.txt` in the installed app's `_internal` folder.

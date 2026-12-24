@@ -5,7 +5,7 @@ import os
 import numpy as np
 import pytest
 
-from emerus.assistant import myphrases, rules
+from emerus.assistant import myphrases
 from emerus.assistant.engine import Engine
 from emerus.assistant.myphrases import COMMANDS, MyPhrases, problem, split, warning
 from emerus.assistant.understand import Understanding
