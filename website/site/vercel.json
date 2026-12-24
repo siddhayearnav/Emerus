@@ -30,36 +30,69 @@
   ],
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "emerusai.vercel.app"
         }
       ],
-      "destination": "https://heyemerus.vercel.app/:path*",
+      "destination": "https://heyemerus.vercel.app/",
       "permanent": false
     },
     {
-      "source": "/:path*",
+      "source": "/:path+",
+      "has": [
+        {
+          "type": "host",
+          "value": "emerusai.vercel.app"
+        }
+      ],
+      "destination": "https://heyemerus.vercel.app/:path+",
+      "permanent": false
+    },
+    {
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "emerus-app.vercel.app"
         }
       ],
-      "destination": "https://heyemerus.vercel.app/:path*",
+      "destination": "https://heyemerus.vercel.app/",
       "permanent": false
     },
     {
-      "source": "/:path*",
+      "source": "/:path+",
+      "has": [
+        {
+          "type": "host",
+          "value": "emerus-app.vercel.app"
+        }
+      ],
+      "destination": "https://heyemerus.vercel.app/:path+",
+      "permanent": false
+    },
+    {
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "emerus-lemon.vercel.app"
         }
       ],
-      "destination": "https://heyemerus.vercel.app/:path*",
+      "destination": "https://heyemerus.vercel.app/",
+      "permanent": false
+    },
+    {
+      "source": "/:path+",
+      "has": [
+        {
+          "type": "host",
+          "value": "emerus-lemon.vercel.app"
+        }
+      ],
+      "destination": "https://heyemerus.vercel.app/:path+",
       "permanent": false
     },
     {

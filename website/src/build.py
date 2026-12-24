@@ -86,8 +86,9 @@ cfg = {'$schema': 'https://openapi.vercel.sh/vercel.json', 'headers': [
     {'source': '/fonts/(.*)', 'headers': [{'key': 'Cache-Control', 'value': 'public, max-age=31536000, immutable'}]}]}
 cfg['redirects'] = []
 if o.url:  # the project's spare addresses all forward to the chosen one
-    cfg['redirects'] += [{'source': '/:path*', 'has': [{'type': 'host', 'value': h}], 'destination': o.url.rstrip('/') + '/:path*', 'permanent': False}
-                         for h in ('emerusai.vercel.app', 'emerus-app.vercel.app', 'emerus-lemon.vercel.app')]
+    cfg['redirects'] += [{'source': p, 'has': [{'type': 'host', 'value': h}], 'destination': o.url.rstrip('/') + p, 'permanent': False}
+                         for h in ('emerusai.vercel.app', 'emerus-app.vercel.app', 'emerus-lemon.vercel.app')
+                         for p in ('/', '/:path+')]
 if o.download:
     cfg['redirects'] += [{'source': '/download', 'destination': o.download, 'permanent': False}]
 (out / 'vercel.json').write_text(json.dumps(cfg, indent=2) + '\n')
