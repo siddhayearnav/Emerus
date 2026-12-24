@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emerus landing page, the shark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Jersey+10&display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit;text-decoration-thickness:3px}
+.px{image-rendering:pixelated}
+.big{font-family:"Jersey 10",Impact,sans-serif;font-weight:400;line-height:.86;margin:0}
+.face{border:0;background:none;padding:0;cursor:pointer;display:block;position:relative;line-height:0}
+:is(a,button):focus-visible{outline:4px solid #07040d;outline-offset:4px}
+.dark :is(a,button):focus-visible{outline-color:#fff}
+@keyframes chomp{0%,49%{opacity:0}50%,100%{opacity:1}}
+.talk{animation:chomp .36s infinite}
+.btn{transition:transform .12s}.btn:hover{transform:translateY(-3px)}
+.g{position:relative;overflow:hidden;color:#fff;background:linear-gradient(#2b2338,#0b0615);border:1px solid rgba(255,255,255,.3);border-radius:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 20px 40px rgba(20,4,60,.4)}
+.g::before{content:"";position:absolute;inset:0 -8% auto;height:54px;border-radius:0 0 50% 50%/0 0 24px 24px;background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,.07));pointer-events:none}
+.g>*{position:relative}
+@media(max-width:1000px){.stage{grid-template-columns:minmax(0,1fr)!important;gap:28px!important}.stage>.l{order:1;padding:0!important}.stage>.r{display:none!important}.stage>.m{order:2;justify-self:center}.l>.g+.g{display:none}.stage .g{transform:none!important;margin:0!important}.stage .face img{width:min(400px,90vw)!important;height:auto!important}.stage .m{height:min(350px,78vw)!important}}
+@media(max-width:900px){.links{display:none!important}.row{grid-template-columns:minmax(0,1fr)!important}}
+@media(prefers-reduced-motion:reduce){.talk{animation:none}.btn{transition:none}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; font-size: 18px; line-height: 1.5; color: #07040d; background: #9b66ff; overflow-x: clip">
+
+<header style="padding: 22px clamp(20px, 4vw, 56px) 0">
+<nav aria-label="Main" style="display: flex; align-items: center; gap: 32px; font-weight: 600">
+<a href="#top" class="big" style="font-size: 38px; text-decoration: none; margin-right: auto">Emerus</a>
+<span class="links" style="display: flex; gap: 32px"><a href="#faces">The shark</a><a href="#say">What you say</a><a href="#private">Privacy</a></span>
+<a href="#get" class="btn" style="background: #07040d; color: #fff; text-decoration: none; padding: 12px 22px">Download</a>
+</nav>
+</header>
+
+<main id="top">
+<section style="padding: 26px clamp(20px, 4vw, 56px) 0; max-width: 1760px; margin: 0 auto">
+<h1 class="big" style="font-size: clamp(60px, 22.6vw, 398px); line-height: .74; padding-top: .06em; white-space: nowrap; text-align: center">Hey Emerus</h1>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 48px; margin: 44px 0 34px">
+<p style="margin: 0; font-size: 22px; line-height: 1.42; font-weight: 500; flex: 1 1 320px; max-width: 36em">Two words wake the shark on your Windows laptop. Then ask for a reminder, a song, a WhatsApp message or an hour of peace.</p>
+<a href="#get" class="btn" style="display: inline-block; background: #07040d; color: #fff; text-decoration: none; font-weight: 600; font-size: 20px; padding: 17px 30px; white-space: nowrap">Download for Windows</a>
+</div>
+<div class="stage" style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: center">
+<div class="l" style="display: flex; flex-direction: column; gap: 26px; padding-bottom: 40px">
+<div class="g" style="transform: rotate(-3deg)"><div style="padding: 16px 22px 20px"><p style="margin: 0 0 12px; font-weight: 600">Reminders</p><div style="display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 9px 10px"><strong>in 20 min</strong><strong>Call Maya</strong><span>6:00 PM</span><span>Stretch</span><span>Tomorrow</span><span>Book train tickets</span></div></div></div>
+<div class="g" style="transform: rotate(2deg); border-radius: 34px; margin-left: 24px"><div style="display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 13px"><svg aria-hidden="true" width="50" height="50" viewBox="0 0 58 58" style="border-radius: 13px; flex: none"><rect width="58" height="38" fill="#e8337f"></rect><rect width="58" height="14" fill="#7c3a86"></rect><circle cx="29" cy="32" r="14" fill="#ffe07a"></circle><rect y="37" width="58" height="21" fill="#190c30"></rect><path d="M29 37 48 58H10Z" fill="#ff2f86"></path></svg><div style="flex: 1 0 auto; line-height: 1.3"><strong style="font-weight: 600">Night Drive</strong><br>Sample Artist</div><svg aria-hidden="true" viewBox="0 0 118 44" fill="#cdb0ff" style="flex: 0 1 112px; min-width: 70px; height: auto"><path d="M18 14v16L8 22ZM100 14v16l10-8ZM10 14v16L0 22ZM108 14v16l10-8Z"></path><circle cx="59" cy="22" r="21" fill="#4a4358"></circle><rect x="52" y="13" width="5" height="18" rx="2"></rect><rect x="61" y="13" width="5" height="18" rx="2"></rect></svg></div></div>
+</div>
+<div class="m" style="height: 480px; overflow: hidden; align-self: end"><button type="button" class="face" aria-label="{{ muteLabel }}" onClick="{{ toggle }}"><img class="px" src="{{ heroFace }}" alt="" style="width: 576px; height: 576px; margin-top: -36px"></button></div>
+<div class="r" style="display: flex; flex-direction: column; gap: 26px; padding-bottom: 40px">
+<div style="position: relative; transform: rotate(3deg)"><div class="g"><div style="padding: 16px 22px 18px"><div style="display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 5px 10px"><span style="color: #cfc6e0">To</span><span>Maya</span><span style="color: #cfc6e0">Subject</span><span>Lab notes</span></div><p style="margin: 12px 0 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.24)">Hi Maya, here is what we measured today.</p><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span>Should I send it?</span><span style="background: #fff; color: #07040d; font-weight: 600; border-radius: 9px; padding: 6px 20px">Send</span></div></div></div><svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" style="position: absolute; right: 0; bottom: -22px"><path d="M2 2C10 1.500 18 5 20 12.500 16 12 13 14.500 12.500 20 11 14 7.500 8 2 2Z" fill="#8a4dff" stroke="#000" stroke-width="1.600" stroke-linejoin="round"></path></svg></div>
+<div class="g" style="transform: rotate(-2deg); margin-right: 24px"><div style="display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 16px 22px"><strong style="font-size: 28px">9h</strong><span>Physics assignment</span><strong style="font-size: 28px">2d</strong><span>Chem lab report</span></div></div>
+</div>
+</div>
+</section>
+
+<section id="faces" class="dark" style="background: #07040d; color: #fff; padding: 0 clamp(20px, 4vw, 56px) 96px">
+<svg aria-hidden="true" width="100%" height="54" style="display: block; margin: 0 calc(-1 * clamp(20px, 4vw, 56px)); width: calc(100% + 2 * clamp(20px, 4vw, 56px))"><defs><pattern id="t1" width="60" height="54" patternUnits="userSpaceOnUse"><path fill="#f3eaff" d="M0 0H60V6H54V18H48V30H42V42H36V54H24V42H18V30H12V18H6V6H0Z"></path><path fill="#c39cff" d="M54 6V18H48V30H42V42H36V54H30V36H36V24H42V12H48V6Z"></path></pattern></defs><rect width="100%" height="54" fill="url(#t1)"></rect></svg>
+<div style="max-width: 1360px; margin: 0 auto; padding-top: 78px">
+<h2 class="big" style="font-size: clamp(56px, 8vw, 112px); max-width: 11em">You can read its face</h2>
+<p style="margin: 20px 0 52px; font-size: 20px; max-width: 34em; color: #ddd0f5">The shark sits at the top of your screen. One look tells you whether it’s listening, thinking or switched off.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 44%), 1fr)); gap: 40px 24px">
+<div><img class="px" src="@@listening" alt="Shark with wide eyes" style="display: block; width: 100%; max-width: 192px"><h3 class="big" style="font-size: 40px; margin: 10px 0 8px">Listening</h3><p style="margin: 0; color: #ddd0f5">Wide eyes. The microphone is open.</p></div>
+<div><img class="px" src="@@processing" alt="Shark looking to the side" style="display: block; width: 100%; max-width: 192px"><h3 class="big" style="font-size: 40px; margin: 10px 0 8px">Working</h3><p style="margin: 0; color: #ddd0f5">Its eyes look around while it sorts out what you meant.</p></div>
+<div><div style="position: relative; max-width: 192px; line-height: 0"><img class="px" src="@@ready" alt="Shark with a moving mouth" style="width: 100%"><img class="px talk" src="@@speaking" alt="" style="position: absolute; inset: 0; width: 100%"></div><h3 class="big" style="font-size: 40px; margin: 10px 0 8px">Speaking</h3><p style="margin: 0; color: #ddd0f5">The mouth moves, with a purple glow around it.</p></div>
+<div><img class="px" src="@@paused" alt="Dark shark with closed eyes" style="display: block; width: 100%; max-width: 192px"><h3 class="big" style="font-size: 40px; margin: 10px 0 8px">Muted</h3><p style="margin: 0; color: #ddd0f5">Dark, eyes shut. It hears nothing until you click it.</p></div>
+<div><svg role="img" aria-label="A purple shark fin shaped like a mouse pointer" viewBox="-4 -4 32 32" style="width: 100%; max-width: 192px; display: block" shape-rendering="crispEdges"><path d="M2 2C10 1.500 18 5 20 12.500 16 12 13 14.500 12.500 20 11 14 7.500 8 2 2Z" fill="#8a4dff" stroke="#f3eaff" stroke-width="1.500"></path></svg><h3 class="big" style="font-size: 40px; margin: 10px 0 8px">Hands on</h3><p style="margin: 0; color: #ddd0f5">It becomes a fin and fills in the email while your own mouse stays yours.</p></div>
+</div>
+</div>
+</section>
+
+<section id="say" style="background: #f3eaff; padding: 96px clamp(20px, 4vw, 56px)">
+<div style="max-width: 1360px; margin: 0 auto">
+<h2 class="big" style="font-size: clamp(56px, 8vw, 112px); margin-bottom: 40px">Things to say to a shark</h2>
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="9">
+<div class="row" style="display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 6px 40px; align-items: center; border-top: 3px solid #07040d; padding: 17px 0"><p class="big" style="font-size: clamp(34px, 4vw, 54px); line-height: .95">{{ l.say }}</p><p style="margin: 0; font-size: 18px">{{ l.does }}</p></div>
+</sc-for>
+<div style="border-top: 3px solid #07040d"></div><p style="margin: 22px 0 0; font-weight: 500; max-width: 44em">Your own wording works too. If Emerus gets it wrong, say “No, I said…” and it learns. Some features are off until you switch them on.</p>
+</div>
+</section>
+
+<section class="dark" style="background: #07040d; color: #fff; text-align: center">
+<img src="{{ lockSrc }}" alt="Black and purple cracks running across a desktop, the Void rift lock-in animation" style="display: block; width: 100%; height: clamp(260px, 50vw, 720px); object-fit: cover">
+<div style="padding: 48px 24px 88px; display: flex; flex-direction: column; align-items: center">
+<h2 class="big" style="font-size: clamp(56px, 8vw, 112px)">Say “lock in”</h2>
+<p style="margin: 20px 0 28px; font-size: 20px; max-width: 34em; color: #ddd0f5">Your screen cracks open, snaps shut into LOCKED IN, then goes quiet. Reminders wait. Sites on your blocked list stop loading in most browsers. Pick from four animations, and unlock with a word.</p>
+<button type="button" class="btn" onClick="{{ playLock }}" style="font: 600 18px Inter, system-ui, sans-serif; min-height: 52px; padding: 0 26px; border: 3px solid #fff; background: none; color: #fff; cursor: pointer">{{ lockLabel }}</button>
+</div>
+</section>
+
+<section id="private" style="background: #9b66ff; padding: 96px clamp(20px, 4vw, 56px)">
+<div style="max-width: 1360px; margin: 0 auto">
+<h2 class="big" style="font-size: clamp(56px, 8vw, 112px); max-width: 11em">It bites, but it doesn’t tell</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 40px 64px; margin-top: 48px">
+<div style="border-top: 6px solid #07040d; padding-top: 20px"><h3 class="big" style="font-size: 46px; margin-bottom: 14px">Stays on your laptop</h3><p style="margin: 0 0 12px; font-size: 19px; font-weight: 500">What the microphone hears. It’s used for the request, then thrown away.</p><p style="margin: 0 0 12px; font-size: 19px; font-weight: 500">The speech recognition, the language model and the voice.</p><p style="margin: 0; font-size: 19px; font-weight: 500">Your reminders, deadlines and settings, and the names of your WhatsApp chats so it can match them.</p></div>
+<div style="border-top: 6px solid #07040d; padding-top: 20px"><h3 class="big" style="font-size: 46px; margin-bottom: 14px">Goes online when you use it</h3><p style="margin: 0 0 12px; font-size: 19px; font-weight: 500">Emails and WhatsApp messages, after you hear them back and say yes.</p><p style="margin: 0 0 12px; font-size: 19px; font-weight: 500">Your calendar, once you link it. Emerus can read it but not change it.</p><p style="margin: 0; font-size: 19px; font-weight: 500">Spotify and the websites you ask it to open.</p></div>
+</div>
+</div>
+</section>
+
+<section id="get" class="dark" style="background: #07040d; color: #fff; padding: 88px clamp(20px, 4vw, 56px) 72px">
+<div style="max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 32px 72px">
+<img class="px" src="@@listening" alt="" style="width: 320px; height: 320px; max-width: 100%; object-fit: contain">
+<div style="flex: 1 1 420px; min-width: 0">
+<h2 class="big" style="font-size: clamp(56px, 8vw, 112px)">It’s listening</h2>
+<p style="margin: 20px 0 28px; font-size: 20px; max-width: 32em; color: #ddd0f5">Emerus runs on Windows 10 and 11, 64-bit. Leave about 3 GB of disk space for its models. 8 GB of memory is recommended for the language model.</p>
+<a href="#get" class="btn" style="display: inline-block; background: #9b66ff; color: #07040d; text-decoration: none; font-weight: 700; font-size: 20px; padding: 17px 30px">Download for Windows</a>
+<p style="margin: 14px 0 0; font-size: 15px; color: #ddd0f5">[SETUP FILE LINK GOES HERE]</p>
+</div>
+</div>
+</section>
+</main>
+<footer class="dark" style="background: #07040d; color: #ddd0f5; padding: 24px clamp(20px, 4vw, 56px) 36px"><div style="max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px 28px; font-size: 15px"><span style="margin-right: auto">Emerus, a voice assistant for Windows</span><a href="#say">What you say</a><a href="#private">Privacy</a><a href="#top">Back to the top</a></div></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":5202}}'>
+class Component extends DCLogic {
+  state = { muted: false, gif: false };
+  renderVals() {
+    const m = this.state.muted, g = this.state.gif;
+    return {
+      toggle: () => this.setState({ muted: !m }),
+      heroFace: m ? '@@paused' : '@@listening',
+      muteLabel: m ? 'Unmute the shark' : 'Mute the shark',
+      lockSrc: g ? '@@lockgif' : '@@lockstill',
+      lockLabel: g ? 'Stop the animation' : 'Play the animation',
+      playLock: () => this.setState({ gif: !g }),
+      lines: [
+        ['Remind me to stretch in 20 minutes', 'Saved right away. It speaks up when it’s time.'],
+        ['Set an alarm for 7, no wait, 8 AM', 'Change your mind halfway. It sets 8.'],
+        ['Open WhatsApp and message Sam', 'You talk, it writes, and it sends after your yes.'],
+        ['Send an email to Maya', 'Takes the subject, cc and text by voice.'],
+        ['Play Blinding Lights on Spotify', 'Finds the song and starts it.'],
+        ['Record my screen', 'Add laptop sound, your mic or both.'],
+        ['Clean up my downloads', 'Tells you the plan first. You can undo it for a week.'],
+        ['What’s due this week?', 'Reads out your deadlines, soonest first.'],
+        ['Take a note', 'Writes down what you say until you stop it.'],
+        ['Fill in this form', 'Uses the details you saved. Experimental, so check each box.']
+      ].map((x) => ({ say: x[0], does: x[1] }))
+    };
+  }
+}
+</script>
+</body>
+</html>
