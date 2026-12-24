@@ -10,11 +10,11 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget
 
 from emerus.ui.shark_cursor import AURA, SharkCursor, Step
 from emerus.ui.theme import MIC_ON, SURFACE, apply_css, controls_css, load_fonts
-from emerus.ui.widgets import button, icon_button, set_property, text
+from emerus.ui.widgets import button, clear_layout, icon_button, set_property, text
 
 CLOSE_AFTER_MS = 4000  # "Sent." stays this long
 
@@ -77,6 +77,17 @@ class ComposeCard(QWidget):
             row.addWidget(field, 1)
             v.addLayout(row)
             self.rows[key] = (name, field)
+        files = QHBoxLayout()
+        files.setSpacing(10)
+        self.files_label = text("Files", "caption")
+        self.files_label.setFixedWidth(48)
+        self.files_label.setAlignment(Qt.AlignTop)
+        self.files_list = QVBoxLayout()
+        self.files_list.setSpacing(4)
+        files.addWidget(self.files_label)
+        files.addLayout(self.files_list, 1)
+        v.addLayout(files)
+        self._files: Optional[list[str]] = None
         self.body = QPlainTextEdit()
         self.body.setAccessibleName("Text")
         self.body.setPlaceholderText("Just talk. Your words show up here.")
@@ -90,14 +101,16 @@ class ComposeCard(QWidget):
         foot = QHBoxLayout()
         foot.setSpacing(8)
         self.b_cancel = button("Throw away", lambda: self._do("cancel"))
+        self.b_attach = button("Attach…", self._attach)
         self.b_mic = button("Pause", lambda: self._do("park" if self._d.get("listening") else "resume"))
         self.b_send = button("Send", self._send, primary=True, width=88)
         foot.addWidget(self.b_cancel)
+        foot.addWidget(self.b_attach)
         foot.addStretch(1)
         foot.addWidget(self.b_mic)
         foot.addWidget(self.b_send)
         v.addLayout(foot)
-        self.foot = (self.b_cancel, self.b_mic, self.b_send, self.b_hide)
+        self.foot = (self.b_cancel, self.b_attach, self.b_mic, self.b_send, self.b_hide)
 
         for w in (*(f for _, f in self.rows.values()), self.body, self.body.viewport()):
             w.installEventFilter(self)
@@ -138,6 +151,8 @@ class ComposeCard(QWidget):
         self.b_mic.setText("Pause" if d["listening"] else "Continue")
         self.b_send.setText("Send" if d["can_send"] or not d["body"] else "Open in Gmail" if mail else "Copy text")
         self.b_send.setEnabled(not d["busy"] and bool(d["body"].strip()) and bool(d["to"] if mail else d["chat"]) and not d["need"])
+        self.b_attach.setVisible(mail)
+        self._show_files(d.get("files", []))
         self._filling = True
         values = {"to": ", ".join(d["to"]) if mail else d["chat"], "cc": ", ".join(d["cc"]), "bcc": ", ".join(d["bcc"]), "subject": d["subject"]}
         for key, (name, field) in self.rows.items():
@@ -160,6 +175,30 @@ class ComposeCard(QWidget):
                 self.guide.visit(Step(lambda: self._spot(self.b_send)))
             elif d["step"] == "review" and was.get("step") != "review" and self.b_send.isEnabled():
                 self.guide.visit(Step(lambda: self._spot(self.b_send, resting=True), click=False))  # it waits for your yes
+
+    def _show_files(self, names: list[str]) -> None:
+        self.files_label.setVisible(bool(names))
+        if names == self._files:
+            return
+        self._files = list(names)
+        clear_layout(self.files_list)
+        for i, name in enumerate(names):
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            label = text(name, "body", wrap=True)
+            label.setTextFormat(Qt.PlainText)
+            row.addWidget(label, 1)
+            gone = icon_button("close", f"Remove {name}", lambda _=False, n=i: self._do("drop_file", n))
+            row.addWidget(gone)
+            self.files_list.addLayout(row)
+            label.show()  # now, so the card's height counts them
+            gone.show()
+
+    def _attach(self) -> None:
+        """Your own choice, so it can be a file from anywhere."""
+        path, _ = QFileDialog.getOpenFileName(self, "Attach a file")
+        if path and self._d.get("open"):
+            self._do("attach", path)
 
     # ------------------------------------------------------------ the fin
     def _box(self, key: str) -> QWidget:
@@ -233,6 +272,7 @@ class ComposeCard(QWidget):
 
     def _place(self) -> None:
         self.setFixedWidth(self.WIDTH)
+        self.body.parentWidget().layout().activate()
         self.layout().activate()
         height = self.layout().heightForWidth(self.WIDTH) if self.layout().hasHeightForWidth() else self.sizeHint().height()
         corner = self.geometry().bottomRight()

@@ -21,6 +21,10 @@ _APP = r"(?:whats ?app|instagram|insta|telegram|discord|snap ?chat|snap|messenge
 # A person or a group: not "the gym", "me", "less".
 _WHO = (r"(?!(?:the|a|an|this|that|these|those|it|me|us|you|him|her|them|some|any|all|less|more|back|from|with|when|later|on|up|out|off|in|at|for|about|and|to)\b)"
         r"(?:my )?[\w'.&-]+(?: (?!(?:on|in|over|via|through|that|saying|and|with|by|up|a|an)\b)[\w'.&-]+){0,3}")
+# "the physics squad group", "the gc called physics squad"
+_GROUP = r"(?:group ?chat|group|g\.?c\.?)"
+_IN_GROUP = rf"(?:(?:the|my|our) (?:[\w'.&-]+ ){{1,5}}?{_GROUP}|(?:the |my |our )?{_GROUP} (?:called |named )?(?!(?:on|in|over|via|that|saying)\b)[\w'.&-]+(?: (?!(?:on|in|over|via|that|saying)\b)[\w'.&-]+){{0,4}})(?!\w)"
+_WHO = rf"(?:{_IN_GROUP}|{_WHO})"
 _THAT = r"(?:[\s,]+(?:that|saying|saying that))?[\s,]+"
 _WHEN = rf"(?:{WHEN_RE.pattern})"
 _DAY = r"(?:(?:on |by |this |next |for )*(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow)"
@@ -67,10 +71,15 @@ _RULES = [(re.compile(rf"(?:{p})[\s.!?]*", re.I | re.S), to) for p, to in (
      lambda m: _message(m["w"], m["a"], m["b"])),
     (rf"(?:send|text) (?P<w>(?:my )?[\w'-]+) (?:a )?(?P<b>(?:hi+|hey+|hello|yo|good (?:morning|night)|happy birthday|thanks|thank you|sorry|congrat\w*)\b[\w ]{{0,20}}?)(?: (?:on|over|via) (?P<a>{_APP}))",
      lambda m: _message(m["w"], m["a"], m["b"])),
+    (rf"(?:(?:hit|head|heat) up (?P<w>{_WHO}) (?:on|in|over|via) (?P<a0>{_APP})(?:{_THAT}(?P<b0>.+))?)", lambda m: _message(m["w"], m["a0"], m["b0"])),
     (rf"(?:hit up (?P<w>{_WHO})|hit (?P<w2>{_WHO}) up|slide into (?P<w3>[\w-]+)(?:'?s)? dms?|get at (?P<w4>{_WHO}))(?: (?:on|in|over|via) (?P<a>{_APP}))?(?:{_THAT}(?P<b>.+))?",
      lambda m: _message(m["w"] or m["w2"] or m["w3"] or m["w4"], m["a"], m["b"])),
     (rf"(?:send|write|type|draft|drop|start|compose|new)(?: (?:an?|the|new|quick))*(?: (?P<a>{_APP}))? (?:message|text|msg|dm)(?: (?:on|in|over|via) (?P<a2>{_APP}))?|send an? (?P<a3>{_APP})|(?:text|message|msg|whatsapp) (?:someone|somebody)",
      lambda m: _message("", m["a"] or m["a2"] or m["a3"], "")),
+    (rf"(?:send|write|drop|shoot|post|type|put|say)(?: (?:an?|the|new|quick))*(?: something)?(?: (?P<a>{_APP}))?(?: (?:message|text|msg))? (?:in|into|inside|on|to) (?P<w>{_IN_GROUP})(?: (?:on|in|over|via) (?P<a2>{_APP}))?(?:{_THAT}(?P<b>.+))?",
+     lambda m: _message(m["w"], m["a"] or m["a2"], m["b"])),
+    (rf"(?:send|write|drop|shoot|new|start) an? (?P<a>whats ?app) to (?P<w>{_WHO})(?:{_THAT}(?P<b>.+))?", lambda m: _message(m["w"], m["a"], m["b"])),
+    (rf"(?:tell|let|ask) (?P<w>{_IN_GROUP})(?: know)?(?: (?:on|over|via) (?P<a>{_APP}))?[\s,]+(?:that |to say )?(?P<b>.+)", lambda m: _message(m["w"], m["a"], m["b"])),
     # ---- reminders, alarms and timers
     (rf"(?:hit me with|slap|toss|bang|chuck|give me|let me (?:get|set|have)|drop|quick|throw)(?: on| in| up)?(?: (?:an?|the|quick|little))* (?:reminder|nudge|heads ?up)(?P<r> .+)", r"set a reminder\g<r>"),
     (r"(?:note to self|mental note|reminder to self)[\s,:.]+(?:to )?(?P<r>.+)", r"remind me to \g<r>"),
@@ -95,6 +104,17 @@ _RULES = [(re.compile(rf"(?:{p})[\s.!?]*", re.I | re.S), to) for p, to in (
     (r"(?:let me|i want to|let'?s) (?:hear|listen to|bump|vibe to|jam to|blast) (?P<x>.+)", r"play \g<x>"),
     (r"(?:run|play) it back (?P<x>\S.+)", r"play \g<x>"),
     (r"(?:cue|queue) ?up (?P<x>.+)", r"queue up \g<x>"),
+    (r"(?:drop|spin|play) (?:me )?(?:some|a few|those|the) (?:beats?|bangers|bops)", "play some music"),
+    # Hindi in English letters, for typing: Emerus only hears English.
+    (r"(?:gaana|gana|gaane|gane|music)(?: ko)? (?:band|bandh|bund) (?:karo|kar do|kardo|kar)|(?:gaana|gana|music) (?:roko|rok do)", "stop the music"),
+    (r"(?:agla|dusra|doosra) (?:gaana|gana|song)(?: (?:chalao|lagao|bajao))?", "next song"),
+    (r"(?:pichla|pichhla) (?:gaana|gana|song)(?: (?:chalao|lagao|bajao))?", "previous song"),
+    (r"(?:chalao|bajao|lagao) (?P<x>.+?)(?: (?:ke|ka|ki) (?:gaane|gane|gaana|gana|songs?))?", r"play \g<x>"),
+    (r"(?:abhi )?(?:kitne baje(?: hain?| hai| hue hain?)?|(?:time|samay) kya (?:hua|ho raha)(?: hai)?|kya time (?:hua|ho raha)(?: hai)?)", "what time is it"),
+    (r"play that again|(?:play|run) that one again", "restart the song"),
+    (r"(?:set |turn |put |crank )?(?:the |my |it |that )?(?:volume |sound )?(?:up )?(?:to|at) (?:full|max(?:imum)?|the max)(?: volume)?|(?:turn |put |crank )?(?:it |the volume |the sound |the music )?(?:up )?all the way up|(?:max(?:imum)?|full) volume|max out the volume", "set the volume to 100"),
+    (r"(?:pull up|bring up|get me (?:in|on)?to|get me on) (?P<x>you ?tube|g-?mail|google|discord|spotify|whats ?app|chrome|steam)", r"open \g<x>"),
+    (r"(?:i'?m )?locking in(?: now| rn| fr)*", "lock in"),
     (r"(?:can|could) (?:we|i) (?:have|get) some (?:music|tunes|songs)|drop the beat|(?:get|let'?s get) (?:some|the) (?:music|tunes) going|i (?:need|want) some (?:tunes|bangers)", "play some music"),
     (r"skip this (?:trash|garbage|crap|one|bs|mid)|run the next(?: one| song)?|on to the next(?: one| song)?|i(?:'m| am) not (?:feeling|vibing with) (?:this|it)(?: song| one)?|(?:this|the song)(?: song)?(?: is|'s) (?:mid|trash|ass|garbage|wack)(?:[\s,]*skip(?: it)?)?|next(?: one)?", "next song"),
     (r"(?:turn|crank|bump|pump) (?:that|this|it)(?: \w+)? up(?: a (?:bit|little|notch))?|crank it|pump up the (?:volume|jam)", "turn the volume up"),

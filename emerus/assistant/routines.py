@@ -27,7 +27,7 @@ from emerus.assistant import recurrence, rules
 MAX_ROUTINES = 20
 MAX_STEPS = 10
 NOT_IN_ROUTINES = {"sort_files", "move_files", "files_back", "delete_reminder", "delete_deadline", "run_routine", "list_routines", "start_dictation",
-                   "compose_mail", "compose_message", "compose_resume", "followup_move", "followup_cancel", "unknown", "chat", "choose"}
+                   "compose_mail", "compose_message", "compose_resume", "followup_move", "move_item", "make_routine", "followup_cancel", "unknown", "chat", "choose"}
 TRIGGER = re.compile(
     r"^(?:(?:start|run|begin|do|activate|launch|trigger|kick off|time for|let'?s do|switch to|go into|enter)\s+)?"
     r"(?:my\s+|the\s+)?(?P<name>.+?)(?:\s+routine)?(?:\s+(?:now|time))?$",
@@ -74,6 +74,52 @@ def check_step(step: str, plugin_match: Callable[[str], object] = lambda _t: Non
     return None
 
 
+_NEW = re.compile(r"^(?:(?:can|could|will|would) you\s+)?(?:please\s+)?(?:make|create|add|set up|build|save|start making)\s+(?:me\s+)?(?:(?:a|an|another)\s+)?(?:new\s+)?"
+                  r"(?P<before>(?:(?!(?:called|named|that|which|to|with|my|the|your|this)\b)[\w'-]+\s+){0,4}?)routine\b[\s,:]*(?P<rest>.*)$", re.I | re.S)
+_CALLED = re.compile(r"^(?:called|named|and call it|by the name of)\s+(?P<name>.+)$", re.I | re.S)
+# Where the name ends and the steps begin. Said aloud there may be no comma or colon.
+_THEN_STEPS = re.compile(r"\s*(?:[:;,.]|\s-\s)\s*(?:(?:that|which|it|to|with|and)\s+)*(?:(?:should|will|can)\s+)?|\s+(?:that|which|to|with|where (?:you|it)|and it|it should)\s+(?:(?:should|will|can)\s+)?", re.I)
+_BETWEEN = re.compile(r"\s*[;,.]?\s*(?:\b(?:and then|then|after that|and after that)\b)\s*,?\s*|\s*[;.,]\s*(?:and\s+)?", re.I)
+
+
+def match_new(t: str) -> Optional[tuple[str, str]]:
+    """"Make a routine called study: lock in for 20 minutes, then play lofi" -> its name and its steps, each "" if you didn't say it."""
+    m = _NEW.match(t.strip())
+    if m is None:
+        return None
+    name, rest = m["before"].strip(), m["rest"].strip(" .!?")
+    if called := _CALLED.match(rest):
+        name, *steps = _THEN_STEPS.split(called["name"], maxsplit=1)
+        return clean_name(name), (steps[0] if steps else "").strip()
+    rest = re.sub(r"^(?:(?:that|which|to|with|for me|steps|where you|it should)\b[\s,:]*)+", "", rest, flags=re.I)
+    return clean_name(name), rest
+
+
+def split_steps(said: str, fine: Callable[[str], int]) -> list[str]:
+    """The steps you said, one by one. `fine` tells how many things some words do, 0 if they can't be a step.
+    "And" only parts them if both sides do something of their own: "quit Chrome and Discord" is one."""
+    def plain(s: str) -> str:
+        s = re.sub(r"^(?:(?:first|also|and|to|it|finally|next)\b[\s,]+)+", "", s.strip(" .!?"), flags=re.I)
+        if not fine(s):  # "locks in for 20 minutes", "plays lofi"
+            other = re.sub(r"^(\w{2,}?)(?:(?<=[sc]h|ss)es|s)\b", r"\1", s)
+            s = other if fine(other) else s
+        return s
+
+    out = []
+    for part in _BETWEEN.split(said):
+        if not part or not part.strip():
+            continue
+        words = re.split(r"\s+and\s+", part.strip())
+        done: list[str] = []
+        for w in words:
+            if done and (not (fine(plain(w)) and fine(done[-1])) or fine(f"{done[-1]} and {plain(w)}") == 1):
+                done[-1] += f" and {plain(w)}"
+            else:
+                done.append(plain(w))
+        out += done
+    return [plain(s) for s in out]
+
+
 def validate(name: str, steps: list[str], existing: list[dict], time_text: str = "", days: str = "",
              plugin_match: Callable[[str], object] = lambda _t: None) -> Optional[str]:
     n = clean_name(name)
@@ -116,7 +162,7 @@ def find(text: str, routines: list[dict]) -> Optional[dict]:
         name = clean_name(m.group("name"))
         if name in by_name:
             return by_name[name]
-        for suffix in (" mode",):
+        for suffix in (" mode", " time", " routine"):
             if name + suffix in by_name:
                 return by_name[name + suffix]
     return None

@@ -102,6 +102,9 @@ def test_only_game_links_may_be_added(tmp_path):
                     ("https://example.com", False), ("file:///C:/Windows/System32/cmd.exe", False), ("steam://uninstall/12", False)):
         link.write_text(f"[InternetShortcut]\nURL={url}\n")
         assert (apps.validate_entry("X", str(link)) is None) == ok, url
+    for second in ("URL=file:///C:/Windows/System32/cmd.exe", " url = https://example.com"):
+        link.write_text(f"[InternetShortcut]\nURL=steam://rungameid/12\n{second}\n")
+        assert apps.validate_entry("X", str(link)), second
 
 
 def test_start_menu_apps_must_exist_and_be_programs(monkeypatch):

@@ -2,13 +2,13 @@
 
 Spotify tells Windows what it is playing, which is how the media keys and the
 Windows volume panel know the song. SpotifyNow reads that (title, artist, album,
-position, length) and presses play, pause, next and previous the same way. It
+cover, position, length) and presses play, pause, next and previous the same way. It
 looks only at Spotify, never at other apps' media. There is no network, no
 Spotify account and no developer key involved, and nothing is saved.
 
 If Windows has nothing (Spotify's media key setting is off, or the winrt package
 isn't installed), it falls back to Spotify's window title. That gives the song
-and artist, but no progress.
+and artist, but no progress or cover.
 
 Asking Windows can take a moment, so it all happens on one background thread.
 The island only reads the latest answer.
@@ -25,12 +25,14 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
+from emerus.music.covers import MAX_BYTES, LocalCovers
 from emerus.music.spotify import CMD_NEXT, CMD_PREVIOUS, SONG_TITLE, Spotify
 
 log = logging.getLogger("emerus.nowplaying")
 
 POLL = 1.0  # seconds between looks
 SETTLE = 0.4  # Spotify needs a moment to report a button press
+COVER_LOOKS = (0.0, 1.0, 3.0, 8.0)  # seconds into a song: Spotify often hands over the picture after the title
 STOP_GRACE = 3.0  # after Stop, "still playing" for this long is just Spotify catching up
 
 
@@ -82,6 +84,23 @@ class WindowsMedia:
                 pos += age
         return Song(props.title, props.artist, props.album_title, playing, min(pos, dur), dur)
 
+    def cover(self) -> Optional[bytes]:
+        """The picture Spotify gave Windows for this song. It's already on the PC, so nothing goes online."""
+        from winrt.windows.storage.streams import Buffer, InputStreamOptions
+
+        s = self._session()
+        props = s.try_get_media_properties_async().get() if s else None
+        if props is None or props.thumbnail is None:
+            return None
+        stream = props.thumbnail.open_read_async().get()
+        try:
+            size = stream.size
+            if not 0 < size <= MAX_BYTES:
+                return None
+            return bytes(stream.read_async(Buffer(size), size, InputStreamOptions.READ_AHEAD).get())
+        finally:
+            stream.close()
+
     def do(self, command: str) -> bool:
         s = self._session()
         if s is None:
@@ -111,6 +130,11 @@ class SpotifyNow:
         self._at = 0.0  # when _song was read
         self._shown = False  # a song that was already paused when Emerus started isn't worth showing
         self._stopped_at = float("-inf")
+        self._cover: Optional[bytes] = None
+        self._cover_of: Optional[tuple] = None  # (title, artist, album) it was read for
+        self._cover_since = 0.0
+        self._cover_looks = 0
+        self._old_cover: Optional[bytes] = None
 
     # ------------------------------------------------------ background thread
     def start(self) -> None:
@@ -156,6 +180,35 @@ class SpotifyNow:
         elif song.playing and self._clock() - self._stopped_at > STOP_GRACE:
             self._shown = True
         self._song, self._at = song, self._clock()
+        self._look_for_cover(song)
+
+    def _look_for_cover(self, song: Optional[Song]) -> None:
+        """Read the cover when the song changes, and a few times after, as the last song's can linger."""
+        if song is None:
+            self._cover = self._cover_of = None
+            return
+        key = (song.title, song.artist, song.album)
+        if key != self._cover_of:
+            new_album = self._cover_of is None or not song.album or song.album != self._cover_of[2]
+            self._cover_of, self._cover_since, self._cover_looks = key, self._clock(), 0
+            self._old_cover = self._cover if new_album else None
+            if new_album:
+                self._cover = None
+        if self._cover_looks >= len(COVER_LOOKS) or self._clock() - self._cover_since < COVER_LOOKS[self._cover_looks]:
+            return
+        self._cover_looks += 1
+        if self._media is None:
+            return  # the window title has no picture
+        try:
+            found = self._media.cover()
+        except Exception as e:  # the song still shows without its cover
+            log.info("Couldn't read the cover: %s", type(e).__name__)
+            return
+        if not found or found == self._cover:
+            return
+        if found == self._old_cover and self._cover_looks < len(COVER_LOOKS):
+            return  # most likely the last song's. If it's still there at the last look, it's this one's too.
+        self._cover = found
 
     def _with_media(self, use: Callable[[object], object]):
         """use(media), or None when Windows can't help right now."""
@@ -213,6 +266,9 @@ class SpotifyNow:
     def current(self) -> Optional[Song]:
         return self._song if self.has_queue() else None
 
+    def cover(self) -> Optional[bytes]:
+        return self._cover if self.has_queue() else None
+
     def is_playing(self) -> bool:
         song = self.current()
         return song is not None and song.playing
@@ -255,6 +311,7 @@ class IslandPlayer:
         self.local = local
         self.spotify = spotify
         self._last = local
+        self._covers = LocalCovers()
 
     @property
     def active(self):
@@ -271,6 +328,12 @@ class IslandPlayer:
     def volume_label(self) -> str:
         # Spotify's own volume can't be read, so its buttons turn the computer's volume.
         return "PC volume" if self.active is self.spotify else f"Vol {round(self.local.volume * 100)}%"
+
+    def cover(self) -> Optional[bytes]:
+        """The picture file for the current song, if it has one."""
+        if self.active is self.spotify:
+            return self.spotify.cover()
+        return self._covers.get(getattr(self.local.current(), "path", None))
 
     def __getattr__(self, name):
         if name in ("has_queue", "current", "is_playing", "progress", "pause", "resume", "stop", "next",

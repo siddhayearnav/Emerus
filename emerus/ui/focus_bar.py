@@ -24,7 +24,7 @@ from emerus.focus.siteblock import is_blocked, normalize_site
 from emerus.ui.theme import (
     BORDER, CANVAS, CONTROL, HOVER, PRESSED, STRONG_BORDER, TEXT, apply_css, controls_css, load_fonts,
 )
-from emerus.ui.widgets import clear_layout, divider, icon_button, text
+from emerus.ui.widgets import clear_layout, divider, icon_button, set_tip, text
 
 def valid_quick_url(url: str) -> str | None:
     """Return a cleaned https/http URL, or None."""
@@ -46,7 +46,7 @@ class SiteButton(QAbstractButton):
         super().__init__()
         self.name = name
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip(name)
+        set_tip(self, name)
         self.setFixedSize(64, 64)
         self._hover = False
 

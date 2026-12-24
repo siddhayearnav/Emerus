@@ -127,5 +127,8 @@ class MailCardMixin:
         apps = self.s.get("message_apps") or []
         for a in apps:
             self.mail_apps.addWidget(item_row(APPS.get(a, a), "Emerus still asks before every message", lambda x=a: self._forget("message_apps", x)))
+        if n := len((self.s.get("whatsapp_chats") or {}).get("names") or []):
+            self.mail_apps.addWidget(item_row(f"{n} WhatsApp chat names", "Kept on this computer to match a misheard name. Read again the next time you send a message",
+                                              lambda: (self.s.set("whatsapp_chats", {}), self._refresh_mail())))
         if not apps:
             self._empty(self.mail_apps, "None yet. Emerus asks the first time.")

@@ -103,7 +103,7 @@ def test_your_names_are_hinted_everywhere(engine):
 
 def test_people_you_write_to_are_names_too(engine):
     engine.settings.update(mail_contacts={"maya rao": "maya@example.com"},
-                           chat_names={"whatsapp:rohan": "Rohan Sen", "whatsapp:team 2": "TEAM 2", "whatsapp:home": "Family Group"})
+                           chat_names={"whatsapp:rohan": "Rohan Sen", "whatsapp:gsqa 2": "GSQA 2", "whatsapp:home": "Family Group"})
     engine.dictation_hint()
     assert engine.people.own == ["Maya Rao", "Rohan Sen"] and engine.people.yours("To Mayah.") == "To Maya."
 

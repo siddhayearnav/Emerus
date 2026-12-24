@@ -101,10 +101,10 @@ When you say "record my screen", Emerus records the screen your mouse is on unti
 
 When you ask for a song on Spotify, or for a song that isn't in your music folder, Emerus hands the song name to the Spotify app on your PC. **Spotify then sends it to its own servers**, the same as if you had typed it there. Emerus itself still makes no network connection, and nothing else you say is passed on.
 
-- Emerus opens a `spotify:search:` link, then types the song name into Spotify's quick search. It checks that a Spotify window is in front before every key press, so nothing is typed into another app.
-- To press the right play button, it reads the names of the buttons in Spotify's window through Windows' accessibility interface, the one screen readers use. It reads only Spotify's window, and only while it's starting your song. If Spotify is closed, Emerus starts it with that interface switched on.
+- Emerus opens a `spotify:search:` link, then types the song name into Spotify's quick search. It checks that a Spotify window is in front before every key press, so nothing is typed into another app. A playlist's name goes the same way.
+- To press the right play button, it reads the names of the buttons in Spotify's window through Windows' accessibility interface, the one screen readers use. For playlists it also reads the names at the side of the window, and from the quick search the names of the results. It reads only Spotify's window, and only while it's starting your music. If Spotify is closed, Emerus starts it with that interface switched on. If Spotify is open but doesn't list your playlists, Emerus tells you, then closes and reopens it.
 - It keeps your last song request (what it searched for, what started, how long each step took, and the names of the play buttons it saw; if none fitted, up to 60 names of other buttons too) in `last_song_request.json` in the Emerus data folder, so a wrong song can be explained. Each request replaces the one before.
-- To see which song is playing, it reads the titles of Spotify's own windows, and, for the music island, what Spotify tells Windows for the media keys: title, artist, album, and position. It uses that only while showing it, saves none of it, and skips other apps' media. It doesn't read your Spotify account, playlists or history.
+- To see which song is playing, it reads the titles of Spotify's own windows, and, for the music island, what Spotify tells Windows for the media keys: title, artist, album, cover picture and position. The picture is already on your PC, so nothing goes online for it. Emerus uses that only while showing it, saves none of it, and skips other apps' media. It doesn't read your Spotify account or history. Of your playlists it reads only the names and whose they are. `last_song_request.json` can hold the name of the last one you asked for, or of one whose play button was on Spotify's page.
 - Turn it off with the Spotify switch in Features.
 
 ### Response times
@@ -134,6 +134,7 @@ Goes online once it's linked. Linking asks for your OK first and names the host.
 
 - **Where it connects:** `smtp.gmail.com` only, encrypted. The network guard lets that host through while the link is tested and while an email is being sent, and closes it again right after.
 - **What it sends:** the email you said yes to, with its addresses, plus your address and app password to sign in. Your voice stays on your PC.
+- **Attachments:** a file goes along only if you asked for it by name or picked it with the Attach button. By voice Emerus looks only in your search folders and never takes programs or scripts. It names each file before it asks "Should I send it?", and asks again if the file changed after that.
 - **What it can do:** Emerus only has code for sending. The app password itself could also open your inbox in other programs, so treat it like a password. You can delete it in your Google account at any time, and that cuts Emerus off.
 - **Nothing is sent without your yes** to that one email, and Emerus never tries again by itself. If the connection breaks halfway it says so, because Gmail may already have the email.
 - **Without a link** Emerus opens Gmail in your browser with the email filled in. The text is then part of a web address, so it can show up in your browser's history.
@@ -141,7 +142,7 @@ Goes online once it's linked. Linking asks for your OK first and names the host.
 ### WhatsApp and websites
 
 - Emerus types into the WhatsApp app on your PC and presses Send after your yes. **WhatsApp then sends the message**, the same as if you had typed it. Emerus itself stays offline.
-- To find a chat it types the name into WhatsApp's search. It looks at chat names, the message box and the name of the open chat. It doesn't read or keep messages. Opening a chat can mark its messages as read.
+- To find a chat it types the name into WhatsApp's search. It looks at chat names, the message box and the name of the open chat. It doesn't read or keep messages. So that a misheard name still finds the right chat, it scrolls through the chat list now and then and keeps the chat names in your settings file, on this computer only. You can clear them in the Emerus window, where the email and message settings are. Opening a chat can mark its messages as read.
 - "Open YouTube" and similar hand a fixed address to your browser, with your search words if you gave any. The site gets those words.
 
 ### Online integrations

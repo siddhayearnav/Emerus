@@ -69,3 +69,17 @@ def test_record_this_needs_the_name_but_record_my_screen_does_not(eng):
 def test_the_language_model_cannot_start_one():
     with pytest.raises(ValidationError):
         validate(Intent("record_start", {}, "llm"))
+
+
+def test_stop_the_recording_is_clear_enough_alone(eng):  # noqa: F811
+    now = [True]
+    eng.recording = eng.understanding.recording = lambda: now[0]
+    try:
+        for said in ("Stop the recording.", "stop recording", "Can you stop the recording?", "end the recording"):
+            assert eng.ends_recording(said), said
+        for said in ("Stop.", "cut", "stop the music", "I stopped the recording yesterday", "stop recording my mic", "she broke the record"):
+            assert not eng.ends_recording(said), said
+        now[0] = False
+        assert not eng.ends_recording("stop the recording")
+    finally:
+        eng.understanding.recording = lambda: False

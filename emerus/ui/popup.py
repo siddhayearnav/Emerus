@@ -20,10 +20,11 @@ from typing import Callable, Optional
 
 import numpy as np
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QLinearGradient, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from emerus.ui.art import mascot
+from emerus.ui.glass import paint_glass
 from emerus.ui.icons import set_icon
 from emerus.ui.theme import CANVAS, MIC_ON, SECONDARY, STATE_LABELS, TEXT, apply_css, controls_css, load_fonts
 from emerus.ui.widgets import Mascot, icon_button, set_property, text
@@ -141,31 +142,12 @@ class Aura(QWidget):
 
 
 class Glass(QWidget):
-    """A rounded bar with a glassy black finish: see-through black, a soft shine on top, a thin light edge."""
+    """A rounded bar with the same glossy black finish as the widgets and the music island."""
 
     RADIUS = 17.0
 
     def paintEvent(self, _e):  # noqa: N802
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        body = QLinearGradient(r.topLeft(), r.bottomLeft())
-        body.setColorAt(0, QColor(16, 14, 22, 224))
-        body.setColorAt(1, QColor(2, 1, 5, 234))
-        edge = QLinearGradient(r.topLeft(), r.bottomLeft())
-        edge.setColorAt(0, QColor(255, 255, 255, 84))
-        edge.setColorAt(1, QColor(255, 255, 255, 22))
-        p.setPen(QPen(edge, 1))
-        p.setBrush(body)
-        radius = min(self.RADIUS, r.height() / 2)
-        p.drawRoundedRect(r, radius, radius)
-        top = QRectF(r.x() + 2, r.y() + 1.5, r.width() - 4, min(15.0, r.height() / 2))
-        shine = QLinearGradient(top.topLeft(), top.bottomLeft())
-        shine.setColorAt(0, QColor(255, 255, 255, 38))
-        shine.setColorAt(1, QColor(255, 255, 255, 4))
-        p.setPen(Qt.NoPen)
-        p.setBrush(shine)
-        p.drawRoundedRect(top, top.height() / 2, top.height() / 2)
+        paint_glass(QPainter(self), QRectF(self.rect()), self.RADIUS, gloss=1.6)
 
 
 def _style(font: str) -> str:

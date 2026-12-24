@@ -65,6 +65,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 #ifdef Barks
 Source: "{#Barks}\*.wav"; DestDir: "{app}\_internal\emerus\ui\barks"; Flags: ignoreversion
 #endif

@@ -13,6 +13,7 @@ Anything else is thrown away immediately.
   "Emma", "numerous"). So without "Hey" the sound is checked a second time, against those words.
 - If you switched it on (Commands page), your own phrases also work alone. Then
   the whole burst has to be exactly that phrase, with a pause after it.
+- "Stop the recording" works alone while your screen is being recorded.
 - "Anubhav" always works alone, in the same way.
 """
 
@@ -44,7 +45,7 @@ OTHER_NAMES = {"emma", "marcus", "america", "siri", "alexa", "google", "mirror",
 
 NOT_THE_NAME = {"emirates", "numerous", "embers", "emerson", "emeritus", "emmers", "camaros"}  # spelled a lot like it
 PREFIXES = {"hey", "hi", "ok", "okay", "hay", "a", "yeah"}
-NEARLY_HEY = {"pay", "they", "say", "day", "hate", "head"}  # only right before a clear "Emerus"
+NEARLY_HEY = {"pay", "gay", "ay", "aye", "they", "say", "day", "hate", "head"}  # only right before a clear "Emerus"
 KNOWN_MISHEARINGS = {"emerus", "emeris", "emirus", "emmerus", "amerus", "emerest", "emarus", "emeras",
                      "imerus", "emerous", "amaris", "emiris", "emerys", "emmeris", "hamorous", "amorous"}
 
@@ -117,6 +118,8 @@ class WakePhrase:
         self.mine = mine  # assistant.myphrases.MyPhrases
         self.alone = alone  # may your phrases be said without "Hey Emerus"?
         self.name = name  # audio.ownvoice.OwnVoice: how you say "Anubhav", once you've taught it
+        self.recording = lambda: False  # is the screen being recorded? Set by app.py, with the next one
+        self.ends_recording = lambda _text: False  # was that "stop the recording"?
         self.sensitivity = threshold
         self._frames: list[np.ndarray] = []
         self._pre: list[np.ndarray] = []
@@ -253,13 +256,13 @@ class WakePhrase:
             return False
         if rest is None:  # not for us; the text is dropped here
             mine = self.mine is not None and self.alone()
-            if mine and over and self.mine.alone(text):
+            if over and (self.recording() and self.ends_recording(text) or mine and self.mine.alone(text)):
                 self.reset()
                 self.audio, self.remainder, self.quiet, self.cut_off = None, text.strip(), quiet, False
                 return True
             if over and self._is_the_name(audio, text):
                 return self._wake_for_the_name(quiet)
-            self._skip = not dogs.perhaps(text) and not over and not could_be_wake(text) and not (mine and self.mine.may_become(text))
+            self._skip = not self.recording() and not dogs.perhaps(text) and not over and not could_be_wake(text) and not (mine and self.mine.may_become(text))
             return False
         self.reset()
         self.audio = audio

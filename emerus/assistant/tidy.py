@@ -80,7 +80,7 @@ _SORT_RE = [re.compile(p, re.I) for p in (
     rf"{_SORT}\s+{_MY}{_FILES}\s+{_IN_PLACE}{_HOW}(?:\s+for me)?",
     rf"{_SORT}\s+{_MY}(?P<src>)files(?:\s+up)?{_HOW}(?:\s+for me)?",
     rf"put\s+(?:everything|{_MY}(?:files|stuff))\s+{_IN_PLACE}\s+in(?:to)?\s+(?:the\s+)?(?:right |different |separate |their own )?folders{_HOW}",
-    rf"(?:my\s+)(?P<src>{_PLACE})(?:\s+folder)?\s+(?:is|looks|has gotten|got)\s+(?:so |such |really |all |very )?(?:a\s+)?(?:total |complete |huge )?(?:mess|messy|cluttered|disorgani[sz]ed)(?P<how>)",
+    rf"(?:my\s+)(?P<src>{_PLACE})(?:\s+folder)?\s+(?:is|are|looks?|has gotten|have gotten|got)\s+(?:so |such |really |all |very )?(?:a\s+)?(?:total |complete |huge )?(?:mess|messy|cluttered|disorgani[sz]ed)(?P<how>)",
 )]
 _MOVE_RE = re.compile(
     rf"(?:move|put|send|transfer|shift|drag|sort)\s+(?P<what>.+?)\s+(?:in|into|to|onto|on)\s+"

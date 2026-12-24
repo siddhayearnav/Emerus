@@ -29,7 +29,6 @@ log = logging.getLogger("emerus.control")
 LOOK = 2.0  # seconds to keep looking for a button that isn't there yet
 OPENING = 12.0  # ... for an app that was just opened
 MARKS_LAST = 120.0
-YES = re.compile(r"^(?:yes|yeah|yep|yup|sure|do it|confirm|go ahead|correct|okay|ok)\b", re.I)
 OFF = "Using other apps is turned off. You can turn it on in the Emerus window, under Features."
 
 
@@ -423,13 +422,18 @@ class ControlMixin:
 
     def _put(self, win: Window, e: Element, text: str) -> Optional[bool]:
         d = self.control.d
-        if e.kind == s.COMBO:
+        if e.kind == s.COMBO and d.in_view(win.hwnd, e, scrolled=False):
             self.control.point(e)
             if d.pick(e, text):
                 return True
         if not d.set_focus(e):
             return None
         self.control.sleep(0.04)
+        end = self.control.clock() + 0.5  # a page may take a moment to scroll there
+        while not d.in_view(win.hwnd, e):  # a page can hide a box to collect what you didn't mean to give
+            if self.control.clock() >= end:
+                return None
+            self.control.sleep(0.05)
         if e.kind != s.COMBO:
             self.control.point(e)  # now that it has scrolled into view
         at = d.focused(win.hwnd)
@@ -474,7 +478,7 @@ class ControlMixin:
                 if n is not None and 1 <= n <= len(found):
                     return self._press(win, found[n - 1], p.intent.args.get("how", ""))
                 return self._other_request(text, now, no) or Reply("Okay, I didn't click anything.", after="hide_marks", stop=True)
-            if not YES.match(norm) or no:
+            if no or not rules.said_yes(norm):
                 what = "touch that app" if p.missing == "screen_allow" else "press it"
                 return self._other_request(text, now, no) or Reply(f"Okay, I didn't {what}.", stop=True)
             if p.missing == "screen_allow":
@@ -514,7 +518,7 @@ class ControlMixin:
         if front is None or front.hwnd != win.hwnd or not self.control.d.bring(win.hwnd):
             return self._fail(f"{win.app} isn't in front any more, so I stopped filling it in.")
         e, answer = left[0], re.sub(r"[.\s]+$", "", text)
-        if offer and YES.match(norm) and len(norm.split()) <= 4:
+        if offer and rules.said_yes(norm) and len(norm.split()) <= 4:
             answer = offer
         elif e.kind != s.COMBO and re.search(r"e ?mail", forms.asks_for(e), re.I):
             answer = re.sub(r"\s+", "", re.sub(r"\s+dot\s+", ".", re.sub(r"\s+at\s+", "@", answer, flags=re.I), flags=re.I)).lower()

@@ -150,6 +150,76 @@ def loosen(text: str) -> str:
 _UNTIL = re.compile(r"\b(?:until|till|til)\s+(.*\d.*|noon|midnight|.*\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b.*)$", re.I)
 
 
+_ASKS = re.compile(r"^(?:(?:so|wait|hey|and|but|um|uh)[\s,]+)*(?:am i|are (?:we|you)|is|was|were|why|when (?:does|do|will|is|am|did|was)|how (?:long|much time|much longer)(?= (?:is|do|does|will|left|until|till|before|have))|"
+                   r"what(?:'?s| is| does| do| are| happens)|should i|did (?:you|i|we)|does|do i|have i)\b(?!.*\b(?:able|possible|ok|okay|alright|remind|mind)\b)", re.I)
+_MODES = (("lockin", re.compile(r"\b(?:lock(?:ed|ing)?[ -]?in|focus mode|grind mode)\b", re.I)),
+          ("dnd", re.compile(r"\b(?:do not disturb|don'?t disturb|dnd)\b", re.I)),
+          ("pomodoro", re.compile(r"\bpomodoro\b", re.I)))
+
+
+def asked_about(text: str) -> Optional[Intent]:
+    """"Am I locked in?", "when does do not disturb end?": a question about a mode must never switch it on or off."""
+    t = normalize(text)
+    if _ASKS.match(t):
+        for mode, name in _MODES:
+            if name.search(t) and not (mode == "pomodoro" and re.match(r"what|why|should|do", t, re.I)):
+                return Intent("pomodoro_status") if mode == "pomodoro" else Intent("mode_status", {"mode": mode})
+    from emerus.assistant import routines  # it needs this module too
+    if (new := routines.match_new(t)) is not None:
+        return Intent("make_routine", {k: v for k, v in zip(("name", "said"), new) if v})
+    return None
+
+
+_MOVE = re.compile(r"^(?:(?:move|push|reschedule|postpone|delay|bump)\s+(?P<y>.+)|(?:move|push|change|reschedule|shift|bump|postpone|delay|switch|set|make|put|update|edit)\s+(?P<x>(?:the|my|that|this)\s+.+|(?:\d\S*\s+)?.+?\b(?:reminder|alarm|timer|deadline)s?\b.*))$", re.I)
+_ITEM = r"(?:reminder|alarm|timer|deadline|one)"
+_NOT_ITEMS = re.compile(r"\b(?:volume|sound|music|song|track|playlist|files?|folders?|pdfs?|photos?|pictures?|screenshots?|downloads|documents|desktop|island|widgets?|shark|window|brightness|"
+                        r"name|voice|subject|email|mail|message|text|tab|app|screen|cursor|time|date|lock[ -]?in|pomodoro|language|colou?r|theme|mode)\b", re.I)
+
+
+def match_move(text: str) -> Optional[Intent]:
+    """"Move the vitamins one to 9 am", "push my gym reminder back an hour", "change the reminder to call Maya to 5 pm"."""
+    t = loosen(normalize(text))
+    m = _MOVE.match(t)
+    if m is None or re.match(rf"^\w+\s+{_IT}\b", t, re.I) or re.match(rf"^\w+\s+(?:the|my)\s+{_ITEM}\s+(?:(?:to|by|until|till|for|at|back|up)\s+)?(?:\d|an?\b|noon|midnight|tomorrow)", t, re.I):
+        return None  # the one you just made
+    if re.match(r"^(?:a|an|another|new)\b", said := m["y"] or m["x"], re.I) or re.match(r"^(?:set|make|put)\b(?!\s+(?:the|my)\s.*\sto\s)", t, re.I):
+        return None  # "set an alarm for 7"
+    x = re.sub(r"^(?:the|my|that|this)\s+", "", said, flags=re.I)
+    shift = re.search(rf"\s+(?P<s>(?:(?:back|forward|up|later|earlier)\s+(?:by\s+)?|by\s+)?{_NUM_RE}\s+(?:hours?|hrs?|minutes?|mins?|days?|weeks?)(?:\s+(?:later|earlier|back|forward|ahead))?)$", x, re.I)
+    args: dict = {}
+    if shift:  # days and weeks, as hours
+        shift = {"s": re.sub(rf"({_NUM_RE})\s+(day|week)s?\b", lambda d: f"{(_minutes(d[1], 'hour') or 0) // 60 * (24 if d[2].lower() == 'day' else 168)} hours", shift["s"], flags=re.I), "at": shift.start()}
+    sh = _shift(shift["s"]) if shift else None
+    if shift and sh is None and shift["s"].lower().startswith("by "):  # "by an hour"
+        sh = _shift(shift["s"] + " later")
+    if sh:
+        target, args["shift_minutes"] = x[:shift["at"]], sh
+    else:
+        cut = None
+        for c in re.finditer(r"\s+(?:back\s+|up\s+|forward\s+)?(?:to|until|till|for|at|on|from .+? to)\s+|\s+(?=(?:tomorrow|tonight)\b)", x, re.I):
+            rest = x[c.end():]
+            if WHEN_RE.match(rest) and not re.search(r"\b(?:and|then)\b", rest) or re.fullmatch(r"\d{1,2}(?::\d\d)?(?:\s*(?:instead|[ap]\.?m\.?))*", rest, re.I):
+                cut = c
+                break
+        if cut is None:
+            return None
+        target, args["when_text"] = x[:cut.start()], re.sub(r"\s+instead$", "", x[cut.end():])
+        if re.fullmatch(r"\d{1,2}(?::\d\d)?", args["when_text"]):
+            args["when_text"] = "at " + args["when_text"]
+    kind = re.search(rf"\b{_ITEM}s?\b", target, re.I)
+    if kind is None and (_NOT_ITEMS.search(target) or not re.match(r"^(?:move|push|reschedule|postpone|delay|bump)\b", t, re.I)):
+        return None
+    if kind:
+        args["sure"] = True
+        if (k := kind[0].lower().rstrip("s")) != "one":
+            args["kind"] = "deadline" if k == "deadline" else "reminder"
+        target = re.sub(rf"\b{_ITEM}s?\b(?:\s+(?:to|about|for|called|that says)\b)?", " ", target, count=1, flags=re.I)
+    target = re.sub(r"\s+", " ", target).strip(" ,")
+    if not target:
+        return None
+    return Intent("move_item", {"target": target, **args})
+
+
 def match(text: str) -> Optional[Intent]:
     t = normalize(text)
     hit = _match(t)
@@ -186,8 +256,42 @@ def _songs_of(q: str) -> str:
     return q
 
 
+_LIST_VERB = (r"(?:play|put on|throw on|toss on|stick on|slap on|start(?: playing)?|shuffle|open|queue(?: up)?|cue(?: up)?|bump|blast|run|spin|fire up|pull up|"
+              r"listen to|hear|switch to|change to|go to|resume|turn on|drop|hit me with|give me|get)")
+_LIKED = re.compile(r"(?:(?:all|some|the|my|of)\s+)*(?:(?:liked|favou?rited?|saved|hearted|loved)\s+(?:songs?|music|tracks?|ones|playlist)(?:\s+playlist)?|likes|(?<=my )favou?rites)", re.I)
+_LIST_END = re.compile(r"\s+(?:on shuffle|shuffled|for me|now|please|real quick|bro|dude|if you can)$", re.I)
+
+
+def match_playlist(t: str) -> Optional[Intent]:
+    """"play my gym playlist", "put on the playlist called gym", "shuffle my liked songs": the playlist's name, "" if you didn't say it."""
+    t = re.sub(r"^(?:(?:on|in|using)\s+)?spotify[\s,]+", "", t.strip(" .!?,"), flags=re.I)
+    t = re.sub(r"^(?:put|throw|toss|stick|slap|turn|get)\s+(?P<x>(?!on\b).+\b(?:play ?list|liked songs|favou?rites))(?P<s>\s+on\s+spotify)?\s+on(?:\s+(?:shuffle|repeat|loop|spotify))?(?=\s|$)", r"play \g<x>", t, flags=re.I)
+    t = re.sub(r"^(?P<v>\S+(?: on)?)\s+the (?P<x>.+?) (?:one|playlist) (?:from|in|out of) my play ?lists$", r"\g<v> my \g<x> playlist", t, flags=re.I)
+    m = re.match(rf"^{_LIST_VERB}\s+(?:me\s+)?(?P<x>.+)$", t, re.I)
+    if m is None:
+        return None
+    x = _SERVICE.sub("", " " + m["x"]).strip(" ,")
+    while (shorter := _LIST_END.sub("", x)) != x:
+        x = shorter
+    x = re.sub(r"^(?:(?:some|a|any|the)\s+)?(?:songs?|something|music|tracks?|stuff|tunes)\s+(?:from|in|off|out of|on)\s+(?=.*\bplaylist\b|.*\bliked\b)", "", x, flags=re.I)
+    if _LIKED.fullmatch(x):
+        return Intent("music_play", {"query": "Liked Songs", "service": "spotify", "playlist": True})
+    if not re.search(r"\bplay ?lists?\b", x, re.I) or re.match(r"(?:the )?(?:next|previous|last|another|new)\b", x, re.I):
+        return None
+    name = re.match(r"^(?:(?:the|a|my|this|that|our|spotify)\s+)*play ?list\s*(?:(?:called|named|titled|by the name(?: of)?)\s+)?(?P<n>.*)$", x, re.I) \
+        or re.match(r"^(?:(?:the|a|an|my|this|that|our|some)\s+)*(?P<n>.+?)(?:\s+spotify)?\s+play ?lists?$", x, re.I)
+    if name is None:
+        return None
+    n = name["n"].strip(" ,\"'")
+    if n.lower() in {"spotify", "one", "of mine"}:
+        n = ""
+    return Intent("music_play", {"query": n, "service": "spotify", "playlist": True} if n else {"service": "spotify", "playlist": True})
+
+
 def match_play(t: str) -> Optional[Intent]:
     """"play X", "put on some X", "put X on", "listen to X", with or without "on Spotify"."""
+    if (hit := match_playlist(t)) is not None:
+        return hit
     t = t.strip(" .!?,")
     service = False
     m = re.match(r"^(?:(?:on|in|using)\s+)?spotify[\s,]+(?=(?:play|put on|shuffle)\b)", t, re.I)
@@ -509,4 +613,12 @@ def _match(t: str) -> Optional[Intent]:
 
 
 CANCEL_WORDS = re.compile(r"^(?:no|nope|cancel|never ?mind|forget it|stop|nothing)\b", re.I)
-YES_WORDS = re.compile(r"^(?:yes|yeah|yep|sure|ok|okay|do it|confirm|go ahead|correct|right)\b", re.I)
+YES_WORDS = re.compile(r"^(?:yes|yeah|yep|yup|sure|ok|okay|do it|confirm|go ahead|correct|right)\b", re.I)
+_NOT_YES = re.compile(r"\b(?:no|nope|nah|not|never|wait|hold on|hang on|stop|cancel|nothing|leave (?:it|them)|do ?n[o']?t|\w+n't|dont|isnt)\b", re.I)
+_SURELY = re.compile(r"\b(?:yes|yeah|yep|yup|do it|go ahead|confirm|delete|press|click|move|sort)\b", re.I)
+
+
+def said_yes(text: str) -> bool:
+    """A clear yes, for anything that is hard to undo. "Okay, wait, don't" and "right, so I told him ..." aren't."""
+    t = text.replace("’", "'")
+    return bool(YES_WORDS.match(t)) and not _NOT_YES.search(t) and (len(t.split()) <= 4 or bool(_SURELY.search(t)))

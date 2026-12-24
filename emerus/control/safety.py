@@ -9,9 +9,10 @@ GAMES = {"valorant", "valorant-win64-shipping", "riotclientservices", "riot clie
          "league of legends", "cs2", "csgo", "r5apex", "fortniteclient-win64-shipping", "easyanticheat", "beservice", "eadesktop", "faceit", "gta5",
          "rainbowsix", "overwatch", "cod", "pubg", "tslgame", "rustclient", "destiny2", "robloxplayerbeta", "marvel-win64-shipping", "deadlock"}
 COMMAND_WINDOWS = {"cmd", "powershell", "pwsh", "powershell_ise", "windowsterminal", "wt", "conhost", "openconsole", "bash", "wsl", "ubuntu", "mintty",
-                   "alacritty", "wezterm-gui", "putty", "hyper", "tabby"}
+                   "alacritty", "wezterm-gui", "putty", "hyper", "tabby", "conemu", "conemu64", "kitty", "warp", "ghostty", "termius"}
 SYSTEM = {"consent", "credentialuibroker", "logonui", "lockapp", "regedit", "mmc", "taskmgr", "searchhost", "startmenuexperiencehost",
-          "shellexperiencehost", "securityhealthsystray", "sechealthui", "gpedit", "msconfig", "securityhealthui"}
+          "shellexperiencehost", "securityhealthsystray", "sechealthui", "gpedit", "msconfig", "securityhealthui",
+          "store:windows security"}  # "store:" and its title, because Windows hides the program behind Store apps
 PASSWORDS = {"1password", "bitwarden", "keepass", "keepassxc", "lastpass", "dashlane", "nordpass", "protonpass", "proton pass"}
 
 RISKY = re.compile(

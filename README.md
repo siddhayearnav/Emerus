@@ -25,7 +25,7 @@ Read [PRIVACY.md](PRIVACY.md) for exactly what is processed, what is stored and 
 | "What time is it?" / "What's the date?" / "What can you do?" | Answers |
 | "Set a timer for 10 minutes" / "Let me know when 30 seconds is up" | Counts down and tells you |
 | "Clip that" / "Take a screenshot" | Saves a picture of the screen your mouse is on in Pictures > Screenshots, and copies it so you can paste it. The popup stays out of the picture |
-| "Record my screen" / "Screen rec" / "Roll the tape" | Records the screen your mouse is on, with the mouse pointer, until you say "stop recording" (or just "cut") or press Stop on the small black pill. The video is saved in Videos > Screen Recordings; "show me the recording" opens the folder. Emerus's popup and the pill stay out of the video |
+| "Record my screen" / "Screen rec" / "Roll the tape" | Records the screen your mouse is on, with the mouse pointer, until you say "stop the recording" or press Stop on the small black pill. "Stop the recording" needs no "Hey Emerus" while it records. Just "stop" or "cut" works right after another request; later, say "Hey Emerus, stop". The video is saved in Videos > Screen Recordings; "show me the recording" opens the folder. Emerus's popup and the pill stay out of the video |
 | "Record my screen with laptop sound" / "with my mic" / "with both" | Records sound too. Both are off to begin with. Settings > Screen recording sets what every recording starts with, and the two buttons on the pill (or "mic off", "turn on laptop sound") switch them while it records. With both on and no headphones, the microphone also picks up the speakers |
 | "Hide the island" / "Show the island" | Puts the floating music player away or brings it back |
 | "No, I said lock in" | Does it, and remembers what it misheard, so the same mistake works next time. When Emerus isn't sure, it asks "Did you mean …?" and remembers your yes. "Forget what you learned" erases all of it |
@@ -47,6 +47,8 @@ Turn these on in the Emerus window, under **Features**.
 | | "Delete the deadline for physics" | Asks you to confirm first |
 | Calendar | "What's on my calendar tomorrow?" / "What's my next meeting?" / "Do I have any meetings this week?" | Reads your online calendar, once you've linked it (see below) |
 | Emails and messages | "Send an email to Maya with Sam as cc, the subject is lab notes" / "Open Brave, then Gmail and draft it" / "Open WhatsApp and message Sam" | Writes down what you say, reads it back and sends it after your yes (see below) |
+| | "Attach my lab report" / "Send my essay to Maya by email" / "Remove the attachment" | Finds the file in your search folders, says its name and adds it to the email |
+| | "Open the physics squad group on WhatsApp" / "Drop a message in the book club group" | Opens a person's chat or a group, or opens it and writes down your message |
 | Websites | "Open YouTube" / "Open Brave then YouTube and play lofi" / "Search Google for flights" | Opens a site from a fixed list in your browser. Uses the App launcher switch |
 | Daily brief | "Brief me" / "What's my day?" | Today's reminders and this week's deadlines |
 | | (automatic) | Once a day at the time you pick (default 8:00 AM), as a notification, read out loud if you want. If your PC was off at that time, it runs when Emerus starts, up to 4 hours later |
@@ -79,14 +81,14 @@ Turn these on in the Emerus window, under **Features**.
 | | "Put them back" / "Undo that" | Undoes the last move, up to a week later |
 | Plugins | Whatever the plugin teaches it, e.g. "flip a coin", "roll two dice" | Small Python files you put in the plugins folder and approve one by one. See [Writing a plugin](#writing-a-plugin) |
 
-**Desktop widgets** (also optional): small black cards that sit on your desktop below other windows. Switch each one on under **Features**:
+**Desktop widgets** (also optional): small glossy black cards that sit on your desktop below other windows. Switch each one on under **Features**:
 
 - **Reminders widget**: your next few reminders.
 - **Deadlines widget**: what's due soon with time-left badges (needs the deadline tracker).
 - **Today widget**: the date and one timeline of today's reminders and the deadlines in the next 7 days (needs the daily brief; deadlines need the deadline tracker).
-- **Music island** (on by default): a floating black player at the top of the screen that appears only while music is playing or paused, from your folder or in the Spotify app. Previous, play/pause and next are always there; hover it for the progress bar, volume and stop, or scroll over it to change the volume. For Spotify, that changes the computer's volume, and stop pauses the song and hides the island until something plays again. The arrow button hides the island while the music plays on. To bring it back, right-click the Emerus tray icon and choose Show music island; it also comes back when you start music again after stopping it. Drag it anywhere.
+- **Music island** (on by default): a floating glossy black player at the top of the screen that appears only while music is playing or paused, from your folder or in the Spotify app. Previous, play/pause and next are always there, next to the song's cover (from Spotify, the song file, or a cover.jpg in its folder); hover it for the progress bar, volume and stop, or scroll over it to change the volume. For Spotify, that changes the computer's volume, and stop pauses the song and hides the island until something plays again. The arrow button hides the island while the music plays on. To bring it back, right-click the Emerus tray icon and choose Show music island; it also comes back when you start music again after stopping it. Drag it anywhere: at the left or right side of the screen it stands upright, and anywhere else it lies flat.
 
-Drag them anywhere and they remember the spot. Move the mouse over a widget to see its X, which hides it and turns its switch off.
+Drag them anywhere and they remember the spot. Near a screen edge they line up by themselves, stacked on the left and right and side by side at the top and bottom, without covering each other or the music island. If a screen is unplugged or changes size, they move to where you can see them. Move the mouse over a widget to see its X, which hides it and turns its switch off.
 
 ### Emails and messages by voice
 
@@ -96,6 +98,7 @@ Switch it on in Emerus > Features > Emails and messages. Then say who it's for, 
 - **While you talk:** "new line", "new paragraph", "scratch that", "change Monday to Tuesday", "change the subject to ...", "add Sam to cc". Start with "Hey Emerus" to ask for something else in between.
 - **When you're done:** say "that's it", or stop talking for 8 seconds. Emerus reads it back and asks "Should I send it?". Only a plain "yes" or "send it" sends it. Any change asks again.
 - **Later:** "cancel the email" and "continue the email".
+- **Files:** "attach my lab report", "attach my latest screenshot", "remove the attachment". You can say it in the first sentence, while you dictate, or when it asks whether to send. It looks in your search folders, so file search has to be on. If several files fit, it asks which. The Attach button on the card takes a file from anywhere. Programs and scripts aren't allowed, and all files together can be 18 MB. Big ones take a while: 5 MB took 50 seconds in a test. Messages can't have files.
 
 To let Emerus send emails itself, link your Gmail: turn on 2-Step Verification, make an app password at myaccount.google.com/apppasswords, and paste its 16 letters into the card on the Features page. Some accounts, such as school and work ones, don't allow app passwords. Without a link, Emerus opens the finished email in Gmail and you press Send.
 
@@ -263,7 +266,7 @@ The popup is just the shark at the top middle of the screen, with a small glassy
 - **The shark** shows the state with its face, here and in the tray: wide eyes while it listens, eyes looking around while it works, a moving mouth and a purple aura while it speaks, dark with closed eyes when it's muted, and red eyes for an error.
 - **The text bar** shows what Emerus says. Before that it shows, in gray, what it heard or a short hint. A pink dot in it means the microphone is open. The tray icon gets the same dot.
 - **Click the shark to mute.** Emerus stops listening and stops talking, also while the popup is hidden, so the wake phrase won't work. Click again to unmute. Typed requests still work while it's muted, and get a written answer.
-- **Right-click the shark** (or the tray icon) for every option: mute, listen now, type a request, a switch for each feature, every page of the Emerus window, the dictation pad, setup notes if something isn't installed, settings, hide and quit.
+- **Right-click the shark** (or the tray icon) for every option: mute, listen now, type a request, a switch for each feature, every page of the Emerus window, the dictation pad, setup notes if something isn't installed, settings, hide and quit. Hover over a feature to see its own options. The menu stays open while you choose; click anywhere else or press Esc to close it. "Type a request" and "Quit" close it too.
 - **Drag it** anywhere. It returns to the top middle the next time Emerus starts.
 - **Ctrl+Alt+Space** opens it from anywhere with a box to type in. Change it in Settings. If another program already uses it, a setup note tells you.
 - **Hide** in the menu (or Esc in the text box) sends Emerus to the tray. It stops talking and only responds again when you say the wake phrase, which also brings the popup back. Reminders and alerts still come through.
@@ -301,7 +304,7 @@ emerus/
   handoff.py           phone handoff (hidden for now: AVAILABLE = False, never starts)
   paths.py             where data and models live
   compose/             optional: emails, messages and websites. session.py is the conversation, mailer.py the only code that
-                       sends email, whatsapp.py types into WhatsApp, sites.py the fixed list of websites
+                       sends email, files.py finds attachments, whatsapp.py types into WhatsApp, sites.py the fixed list of websites
   control/             optional: using the app in front
     commands.py        what you can say ("click Reply", "type hello")
     safety.py          what is never touched, and what needs a yes

@@ -28,7 +28,7 @@ from typing import Callable, Collection, Iterable, Optional
 
 import numpy as np
 
-from emerus.assistant import capture, dogs, rules, slang, tidy, wordings
+from emerus.assistant import capture, dogs, mend, rules, slang, tidy, wordings
 from emerus.assistant.actions import Intent
 from emerus.assistant.artists import Artists, key, sound
 from emerus.assistant.closeapp import COMMON
@@ -46,7 +46,7 @@ ASK_AT = 0.38  # "Did you want me to ...?"
 MAX_PROMPT_CHARS = 500
 
 # Everything after these is the user's own words, so a later "and" usually belongs to them.
-FREE_TEXT = {"create_reminder", "add_deadline", "find_files", "delete_reminder", "delete_deadline", "followup_move"}
+FREE_TEXT = {"create_reminder", "add_deadline", "find_files", "delete_reminder", "delete_deadline", "followup_move", "move_item"}
 
 QUESTIONS = {
     "music_pause": "pause the music", "music_resume": "resume the music", "music_stop": "stop the music",
@@ -68,7 +68,7 @@ SOUND_TOO = ["scrap it", "cancel it", "quit lock in mode", "stop lock in", "exit
              "hide the spotify island", "show the spotify island", "clip that", "what time is it", "what's the date today", "put them back", "clean up my documents"]
 # Small words it writes differently, where only one reading makes sense.
 _SLIPS = [
-    (re.compile(r"^(?P<a>(?!.*\b(?:i|you|we|they|to|can|could|will|would|should|must|please)\b).*\w)[,]? do (?=(?:on |by |this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|(?:today|tomorrow|tonight)\b)", re.I), r"\g<a> due "),
+    (re.compile(r"^(?P<a>(?!.*\b(?:i|you|we|they|to|can|could|will|would|should|must|please)\b).*\w)[,.]? do (?=(?:on |by |this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|(?:today|tomorrow|tonight)\b)", re.I), r"\g<a> due "),
     (re.compile(r"\bad (?=(?:a |my )?(?:deadline|reminder)s?\b)", re.I), "add "),
     (re.compile(r"\bpost-pone", re.I), "postpone"),
     (re.compile(r"^quick (?=lock(?:ed)?[ -]in\b)", re.I), "quit "),
@@ -112,9 +112,30 @@ _SLIPS = [
 ]
 # Written for Indian English voices asking for each feature (tests/test_slang.py).
 _SLIPS += [(re.compile(p, re.I), to) for p, to in (
+    (r"^(?:take|takes|jack|check|checks|tech|tex|texts|next)[, ]+(?!an?\b|the\b|this\b|that\b|it\b|my\b|down\b|notes?\b)(?=\w[^,.]{1,40}?,? (?:saying|tell(?:ing)? (?:him|her|them))\b)", "text "),
+    (r"^(?:method|massage|messaged|messages|missage)[, ]+(?=.+ (?:on|in|over|via) whats ?app\b)", "message "),
     (r"^turn of (?=\w)", "turn off "),  # "turn of lock in mode" must never start it
-    (r"^(?:talk|drop|dock|docs|dot) (?=(?:focus mode|lock(?:ed|ing)?[ -]?in|do not disturb|spotify|playing)\b)", "stop "),
+    (r"^(?:talk|drop|dock|docs|dot|stuck|top) (?:to )?(?=(?:the (?:music|song|recording|timer|pomodoro)|recording|locking|focus mode|lock(?:ed|ing)?[ -]?in|do not disturb|spotify|playing)\b)", "stop "),
     (r"^stop locking him(?=[?.! ]*$)", "stop locking in"),
+    # "For an hour" heard as "for an off" would end lock-in instead of starting it.
+    (r"(?P<a>\block(?:ed|ing)?[ -]?in(?: mode)? for (?:half )?(?:an?|one|the next)) (?:off|our|ower|oh|are)(?=(?: please| now)?[?.! ]*$)", r"\g<a> hour"),
+    (r"^quid[ ,]*(?=\w)", "quit "),
+    # "Type" before a soft H is written as part of the next word: "dipelo there", "TaiPelo Maya", "Tai Pi, how are you?"
+    (r"^(?:dive|dip|die|tie|tai|dai|tight|tape|typed?|types),? (?=(?:hello|hi|hey)\b)", "type "),
+    (r"^(?:di|die|dai|tai|ty|tie|ti|type)[ -]?(?:pel+ow?|pil+ow|pelo)(?=[ .!?,]|$)", "type hello"),
+    (r"^dipelo(?:dex|deth?|dere?)\b", "type hello there"),
+    (r"^(?:die|dai|tai|tie|ty|di)[ -]?pi[eh]?,? (?=how are you|there\b)", "type hi "),
+    (r"^(?:taipei|type a|die pile|tie pile) will(?= be\b)", "type I'll"),
+    (r"^fire of (?=\w+[.!]?$)", "fire up "),
+    (r"^short (?=the (?:island|widgets?|dogs?)\b)", "show "),
+    # "Back an hour" ends in a mumble.
+    (r"^(?P<a>(?:push|move|bump|shift|put) .*\b(?:reminder|alarm|deadline|timer|it|that|one) back) and (?:up|ar|on|back|forth|our|are|out|hour)(?=[?.! ]*$)", r"\g<a> an hour"),
+    (r"^(?:post[ -]?phone|postponed|post[ -]pone|both phone) (?=(?:the|my|it|that)\b)", "postpone "),
+    (r"^(?P<a>(?:move|push|change|reschedule) .+?) (?:one|1) ?(?:-|to|two|2) ?(?=\d{1,2}(?::\d\d)? ?[ap]\.?m)", r"\g<a> one to "),
+    (r"^(?P<a>(?:make|create|add|build|set up) (?:me )?(?:a|another|my) (?:new )?routine) (?:cold|call|cord|code|calls|named|gold|goal|coal|god|old) ", r"\g<a> called "),
+    (r"^(?:film|phil|feel) (?=(?:in|out) (?:this|the|that|my) form\b)", "fill "),
+    (r"^(?:pull|bring) up (?=(?:you ?tube|g-?mail)(?: please| now)?[?.! ]*$)", "open "),  # not "turn the volume up"
+    (r"^(?P<a>(?:fill|filling) (?:in|out|up)? ?(?:this|the|that|my)) (?:phone|poem|film|foam|farm|from|forum|bone|bond|born|firm|fawn|warm)(?=(?: for me| please| now| with my .+)*[?.! ]*$)", r"\g<a> form"),
     # "Lofi" is written as "lock in", and playing music must never lock the laptop.
     (r"^(?P<a>(?:play|put on|put|find|search(?: for)?|look up|listen to|you ?tube|open you ?tube and (?:play|search(?: for)?))[ ,]+(?:a |some |the )?)lock[ -]?in\b(?: (?:week|beat|beats)\b)?", r"\g<a>lofi"),
     (r"^(?P<a>search .+?) for (?=(?:you ?tube|spotify|google)[?.! ]*$)", r"\g<a> on "),
@@ -148,13 +169,95 @@ _SLIPS += [(re.compile(p, re.I), to) for p, to in (
     (r"^(?:we set|we sit|play sit|re-set)(?=[?.! ]*$)", "reset"),
     (r"^(?:next dom|nick thong|next\. next\. om|next thong)(?=[?.! ]*$)", "next song"), (r"^(?:licked|necks|nexts|skid)(?=[?.! ]*$)", "next"),
 )]
+# The wrong word, or the words in another order, said in a hurry (tests/test_mend.py).
+_LONG = r"(?:\d+|an?|half an|one|two|three|five|ten|fifteen|twenty|thirty|forty[ -]five) (?:sec\w*|min\w*|hours?)"
+_DAY = r"(?:(?:on |by |this |next )*(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tonight)\b"
+_CLOCK = r"(?:\d{1,2}(?::\d\d)? ?[ap]\.?m\b|\d{1,2}:\d\d\b|\d{1,2} (?:o'?clock|in the (?:morning|afternoon|evening)|tomorrow|tonight)|noon|midnight)"
+_SLIPS += [(re.compile(p, re.I), to) for p, to in (
+    # Heard in more voices, some of them noisy.
+    (rf"^(?:along|alone|alham|allah?m|alum|a lamb|alarmed|i learned|alarms) (?=(?:at|for) {_CLOCK})", "alarm "),
+    (rf"^(?:start|set|started|said) (?:an? |the )?(?:uttam|autumn|atom|item|time|timing|attempt|at time|dime|tamer|tyre|timer's) for (?={_LONG})", "set a timer for "),
+    (rf"^(?P<a>(?:start|begin|do) (?:an?|the) [pb]\w+) over (?={_LONG})", r"\g<a> for "),
+    (r"^any deadlines? to ?move(?=[?.! ]*$)", "any deadlines tomorrow"),
+    (r"^(?:at|ad|add|and|had) (?:an?|the) deadline[.,]+ (?=\w)", "add a deadline, "),
+    (r"\bmy (?:must|not|mass|mats|mouths|mats'|moths|marks) (?=(?:assignment|homework|project|exam|test|class)\b)", "my maths "),
+    (r"^close (?:this|the) (?:time|tap|type|top|tub|tabs|town)(?=[?.! ]*$)", "close this tab"),
+    (r"^open (?:an?|the) new (?:time|tap|type|top|tub|tabs?|town)(?=[?.! ]*$)", "open a new tab"),
+    (r"^do not (?:get there|deserve|the stop|this turn|the turn|this stop|the stub|just stop|get stop) (?=(?:for|until|till)\b)", "do not disturb "),
+    (r"^(?:filming|feeling|filling|film in|fill in|feel in) (?:this|the) (?:song|one|foam|film)(?=[?.! ]*$)", "fill in this form"),
+    (r"(?P<a>\block(?:ed|ing)?[ -]?in for (?:\d+|two|three|four)) (?:times|ours|our|hour's|powers)(?=[?.! ]*$)", r"\g<a> hours"),
+    (r"^(?:use|view|viewed|mood|moot|meet) the volume(?=[?.! ]*$)", "mute the volume"),
+    (r"(?P<a>\bmy )(?:light|like|lite|lied|licked|life|lights) songs?\b", r"\g<a>liked songs"),
+    (r"^(?P<a>(?:play|put on|find|search(?: for)?)[ ,]+(?:a |some |the )?)(?:loffee|lo[ -]?fee|loafy|low[ -]fee|loffy|love fee|lofty)\b", r"\g<a>lofi"),
+    (r"\b(?P<a>record(?:ing)? (?:my |the )?)(?:stream|scream|string|green|spring|skin)\b", r"\g<a>screen"),
+    (r"^(?:we start|we started|restarted|re-start|this start) (?=(?:the|this) (?:song|music|track)[?.! ]*$)", "restart "),
+    (r"^(?:news|snus|snows|sneeze|snus|snoop|snoose|noose|is news)(?=[?.! ]*$)", "snooze"),
+    (r"^(?:news|snoop|noose|nose|snows|sneeze) (?:is|its|it's|it) (?=for \d+ min)", "snooze it "),
+    (r"\b(?P<x>\d{1,2}(?::\d\d)?) ?p\.?m\.? (?=in the morning\b)", r"\g<x> "),
+    (r"\b(?P<x>\d{1,2}(?::\d\d)?) ?a\.?m\.? (?=in the (?:evening|afternoon)\b)", r"\g<x> "),
+    (r"^(?:get|give|keep|kip|skipped|escape|scape) the break(?=[?.! ]*$)", "skip the break"),
+    (r"^(?:close|short|salt|sought|sword|shot) my (?=(?:desktop|downloads|documents)[?.! ]*$)", "sort my "),
+    (r"^stop locking(?=[?.! ]*$)", "stop lock in"),
+    (r"^what (?:an awesome|an alarm|alarms? (?:is|a)|arms are|elephants are) set(?=[?.! ]*$)", "what alarms are set"),
+    (r"^(?:watch|what|which|wats|watching|what is|what's) (?:on |in |an |and )?my (?=calendar(?: (?:today|tomorrow|this week|for .+))?[?.! ]*$)", "what's on my "),
+    (r"^(?P<a>(?:reminder|remind me|set a reminder)\b.* [ap]\.?m\.?(?: tomorrow| today)?[.,]? )jim(?=[?.! ]*$)", r"\g<a>gym"),
+    (rf"^(?:alan|alon|alain|allen|elan|alam|a long|island) (?=(?:at|for) {_CLOCK})", "alarm "),
+    (rf"^(?:time (?:up|out|off|or)|(?:tata|dot for|for|dot a|that|the) timer) for (?={_LONG})", "set a timer for "),
+    (rf"^(?:other|are the|or the|our|are) deadlines?(?: for)?[,.]? (?=\w.*\b{_DAY})", "add a deadline for "),
+    (r"^any deadline (?=(?:today|tomorrow|this week|soon)[?.! ]*$)", "any deadlines "),
+    (rf"\bis (?:dewan|do on|2|two|to|too) (?=(?:on )?{_DAY})", "is due "),
+    (rf"^what(?:'s| is) (?:2|two) (?=(?:today|tomorrow|this week)[?.! ]*$)", "what's due "),
+    (r"^(?:when did|when it|went is|when's is) my next\b", "when is my next"),
+    (r"^what do you (?=(?:tomorrow|today|this week)[?.! ]*$)", "what's due "),
+    (r"^what do i have to (?:borrow|model|morrow)(?=[?.! ]*$)", "what do I have tomorrow"),
+    (r"^press (?:the tape|at gate|the scape|his cape|a skate|a scape|the skate|is cape|the cape)(?=[?.! ]*$)", "press escape"),
+    (r"^(?:drop|top|stuff) (?:play|playing|plain)(?=[?.! ]*$)", "stop playing"),
+    (r"^do i have to be reminded(?=[?.! ]*$)", "do I have any reminders"),
+    (r"^reminding me (?=every\b)", "remind me "),
+    (r"^(?:need|knees|close|closed)(?: it)? (?=for \d+ minutes?[?.! ]*$)", "snooze it "),
+    (r"^hit (?=(?:the|this) (?:song|track|break)[?.! ]*$)", "skip "),
+    (r"^(?:put one|good on|foot on|but on) (?=some \w)", "put on "),
+    (r"^(?:close|call|crawl|stroll) (?=to the (?:bottom|top)[?.! ]*$)", "scroll "),
+    (r"^go (?P<x>up|down)(?: a (?:bit|little))?(?=[?.! ]*$)", r"scroll \g<x>"),
+    (r"^and do (?=(?:that|it)[?.! ]*$)", "undo "), (r"^undo the (?:moon|mood|moves?|movie)(?=[?.! ]*$)", "undo the move"),
+    (r"^open (?:via|the|by|a|fire)(?: an?| the)? explorer(?=[?.! ]*$)", "open file explorer"),
+    (r"^open setting(?=[?.! ]*$)", "open settings"),
+    (r"^(?:start|started|star) (?:vocal|pocket|local|focal|folks|focused|forecast) mode(?=[?.! ]*$)", "start focus mode"),
+    (r"^(?:and|an|in|end|stop) (?:vocal|pocket|local|focal|folks|focused|forecast) mode(?=[?.! ]*$)", "end focus mode"),
+    (r"^start (?:at|for|a) (?=(?P<n>\d+) minutes? (?:from|per|for) \w+[?.! ]*$)\d+ minutes? (?:from|per|for) \w+", r"start a \g<n> minute pomodoro"),
+    (r"\b(?:p[ro]*mo the ro\w+|pamo the ro\w+|per mood\w+|commode a ro\w+|(?:up )?a motor ro\w+)", "a pomodoro"),
+    (r"\ba a pomodoro\b|\bthe a pomodoro\b", "a pomodoro"), (r"\bminute a pomodoro\b", "minute pomodoro"),
+    (r"^(?P<a>(?:clean(?: up)?|sort|organi[sz]e|tidy(?: up)?) (?:my |the ))(?:down(?!load)\w+|don loads|town loads)(?=[?.! ]*$)", r"\g<a>downloads"),
+    (r"^(?:dil|del|till|tel|dell) (?=\w+[, ].* on whats ?app\b)", "tell "),
+    # The wrong word, not a misheard one.
+    (rf"^(?:set|start|put|keep|make|add) (?:an? |the )?timer (?:for|at|of|to) (?={_CLOCK})", "set an alarm for "),
+    (r"^(?:remind me|reminder|set (?:me )?a reminder)(?: for| of| to set)? an alarm (?=(?:at|for|in|tomorrow|on)\b)", "set an alarm "),
+    (r"^(?:remember|reminder|reminding|reminds) me (?=(?:to|about|at|in|that|on|tomorrow)\b)", "remind me "),
+    (r"^(?:on|start|play) (?:the |my )?(?:music|songs?) (?:again|back)(?=[?.! ]*$)", "resume the music"),
+    (r"^on (?:the |my )?(?:music|songs?)(?=[?.! ]*$)", "resume the music"),
+    (r"^(?:next|forward|change|other) (?:the |this |my )?(?:music|track|song)(?=[?.! ]*$)", "next song"),
+    (r"^(?:back|before|backward|rewind) (?:the |this |my )?(?:music|track|song)(?=[?.! ]*$)", "previous song"),
+    (r"^(?:make|keep|turn|put|do) (?:the |my )?(?:volume|sound|music) (?:less|lesser|low|lower|small|smaller|slow|slower|soft|softer)(?=[?.! ]*$)", "turn the volume down"),
+    (r"^(?:make|keep|turn|put|do) (?:the |my )?(?:volume|sound|music) (?:more|high|higher|loud|louder|big|bigger|full)(?=[?.! ]*$)", "turn the volume up"),
+    (r"^(?:do|does|don'?t|no) (?:not )?disturb(?:ed|ing|s)?(?=[?.! ]*$)", "do not disturb"),
+    (r"^(?:open|start) (?:the |my )?note ?pad dictation(?=[?.! ]*$)", "open dictation pad"),
+    (r"^(?:take|get|grab) (?:a |the )?(?:screen|shot of (?:the |my )?screen|screen photo|screen pic(?:ture)?)(?=[?.! ]*$)", "take a screenshot"),
+    (r"^(?:off|switch off|turn off) (?:the |my |this )?(?:screen )?recording(?=[?.! ]*$)", "stop recording"),
+    (r"^(?:off|switch off) (?:the |my )?alarms?(?=[?.! ]*$)|^alarms? off(?=[?.! ]*$)", "cancel the alarm"),
+    (rf"^(?P<a>cancel|delete|remove|off|switch off|turn off) (?:the |my )?alarm (?:of|for|at) (?P<x>{_CLOCK})(?=[?.! ]*$)", r"\g<a> the \g<x> alarm"),
+    (r"^(?:do|put|drop|give|make) (?:a |an )?whats ?app(?: message| text)? to (?P<x>[\w' ]+?)(?=(?: saying| that|[?.!,]| *$))", r"send a message to \g<x> on WhatsApp"),
+    (r"^(?:do|put|give|make) (?:a |an )?(?=(?:message|text) to \w)", "send a "),
+    (r"^(?:do|put|give|make) (?:a |an )?(?=e?-?mail to \w)", "send an "),
+    (r"^tell to (?=\w)", "tell "),
+    (r"^(?:(?:the )?date(?: of)? today|which (?:day|date)(?: is)?(?: it)?(?: today)?|what (?:is|s) (?:today|todays|today's) (?:date|day)|today'?s? (?:date|day))(?=[?.! ]*$)", "what's the date today"),
+)]
 _YO = re.compile(r"^(?:you|your|you'll)[,.]? (?=(?:get rid of|let'?s|turn (?:on|off|up|down)|search|message|text|e-?mail|mail|open|close|play|pause|stop|skip|set|remind me|wake me|"
                  r"screen ?shot|take a|lock in|unlock|what'?s|what are|start|launch|put on)\b)", re.I)
 _TO_EMERUS = re.compile(r"^(?:close|vote|board|boys)(?=[?.! ]*$)", re.I)  # "Hey Emerus, pause", and nothing after it
 # Names of features. Not in a reminder or a deadline, because those are your own words.
 _NAME_SLIPS = [
-    (re.compile(r"\b(?P<a>(?:start|stop|begin|cancel|skip|end|run|kill|do|set|finish)\b(?: (?:an?|the|my))?(?: \d+[ -]minutes?)?) (?:[pb]r?[aeiou]m[aeiou]\w{0,3}[dt][aeiou]r\w{0,2}|promoters?|komodo(?: room)?|primodero)(?=(?: timer)?(?: for .+| and .+| please)?[?.! ]*$)", re.I), r"\g<a> pomodoro"),
-    (re.compile(r"\bdictation (?:pet|pat|bad|bed|path|pack|part|pads)(?=(?: and .+| please| now)?[?.! ]*$)", re.I), "dictation pad"),
+    (re.compile(r"\b(?P<a>(?:start|stop|begin|cancel|skip|end|run|kill|do|set|finish)\b(?: (?:an?|the|my))?(?: \d+[ -]minutes?)?) (?:[pb]r?[aeiou]m[aeiou]\w{0,3}[dt][aeiou]r\w{0,2}|[pb][aeou]m\w{1,4}d\w{1,4}|promoters?|komodo(?: room)?|primodero)(?=(?: timer)?(?: for .+| and .+| please)?[?.! ]*$)", re.I), r"\g<a> pomodoro"),
+    (re.compile(r"\b(?:dictation (?:pet|pat|bad|bed|path|pack|part|pads|plan|plane|pan|pass|bag|back|pot|padded|box|time|page)|(?:(?<=the )station|depletion|dedication|deception|digitation) (?:pad|bag|pet|pat))(?=(?: and .+| please| now)?[?.! ]*$)", re.I), "dictation pad"),
     (re.compile(r"\b(?:to|the|two|you) not disturb(?=(?: mode)?(?: on| off| one| won| arm| for .+| until .+| till .+| and .+| please| now)?[?.! ]*$)", re.I), "do not disturb"),
     (re.compile(r"(?<=do not disturb) (?:one|won|arm)(?=[?.! ]*$)", re.I), " on"),
 ]
@@ -174,12 +277,13 @@ _VERBS = ["open", "close", "quit", "launch", "stop", "pause", "resume", "skip", 
           "sort", "organize", "clean up"]
 VERB_AT = 0.6  # how much alike the two words must be
 VERB_APP_AT = 0.5  # enough right before the name of an app: "watch Chrome" -> "launch Chrome"
+WORD_AT = 0.5  # one wrong word in a command must sound this much like the right one
 NEARLY_AT = 0.78  # sounds enough like a command to ask about it (ALIKE_AT is enough to do it)
 # Never offered as a guess: these delete, close or move something.
 _NOT_A_GUESS = {"followup_cancel", "delete_reminder", "delete_deadline", "close_app", "files_back", "move_files"}
 
 # "End lock in" is also written as "And lock in", which starts it when it isn't on.
-_END_LOCK_IN = re.compile(r"^(?:and|an|in|any|ant) (?=lock(?:ed)?[ -]in(?: mode)?[?.! ]*$)", re.I)
+_END_LOCK_IN = re.compile(r"^(?:and|an|in|any|ant) (?=(?:lock(?:ed)?[ -]in(?: mode)?|focus mode)[?.! ]*$)", re.I)
 # "Unlock" said on its own is often written as "And lock." Only while locked in, and only if nothing else was said.
 _UNLOCK = re.compile(r"(?:(?:and|an|on|un)[ -]?lock|un-?luck|on luck|unlink(?: it)?|unlock(?:ed|s|ing))(?P<end>(?: please| now| it)?[.!? ]*)", re.I)
 
@@ -374,12 +478,14 @@ class Understanding:
     def fix_transcript(self, text: str, app_names: Iterable[str] = ()) -> str:
         self._refresh()
         t = re.sub(r"\b(\d{1,2})[.](\d{2})\s*([ap])\.?\s*m\b", r"\1:\2 \3m", spoken_times(text), flags=re.I)
+        t = re.sub(r"\b(\d{1,2})[- ]([0-5]\d)(?= ?[ap]\.?m\b)", r"\1:\2", t, flags=re.I)
         t = re.sub(r"\b(at|for|by)\s+(\d{1,2})[.](\d{2})\b(?!\s*%)", r"\1 \2:\3", t, flags=re.I)
         lead = rules.WAKE_PREFIX.match(t)
         cut = lead.end() if lead else 0
         if cut:  # "Yo" is often written as "you", and "you" right after "Hey Emerus" is nobody else
             t = t[:cut] + _YO.sub("", t[cut:])
             t = t[:cut] + _TO_EMERUS.sub("pause", t[cut:])
+        t = t[:cut] + mend.steady(t[cut:])
         yours = _YOURS.search(t) is not None
         for rx, right in _SLIPS if yours else _SLIPS + _NAME_SLIPS:
             t = t[:cut] + rx.sub(right, t[cut:])
@@ -410,7 +516,13 @@ class Understanding:
                 if m and _clean(m.group("x")) not in names:  # an app really called that wins
                     right = self._heard_apps[_clean(m.group("x"))].capitalize()
                     body = body[:m.start("x")] + right + body[m.end("x"):]
-        return head + body
+        m = re.fullmatch(r"(?P<v>on|off) (?P<x>[^.!?]+)[.!? ]*", body, re.I)
+        n = re.fullmatch(r"(?:(?:wait|which|with|witch|switched|switch|swift|stitch)(?: for)? (?:to|2|two|the)|(?P<c>close|quit|exit) to|(?P<q>quick|quiet|quite)) (?:the )?(?P<x>[^.!?]+)[.!? ]*", body, re.I)
+        if n and self.is_app(n["x"]):  # "wait for 2 Chrome", "quick Spotify"
+            body = f"{'quit' if n['q'] else 'close' if n['c'] else 'switch to'} {n['x']}"
+        if m and self.is_app(m["x"]):  # "off Chrome"
+            body = f"{'open' if m['v'].lower() == 'on' else 'close'} {m['x']}"
+        return head + mend.meant(body, self.plan)
 
     @staticmethod
     def fix_app_name(name: str, known: Iterable[str]) -> str:
@@ -443,6 +555,8 @@ class Understanding:
     def _plan(self, t: str) -> list[Intent]:
         if (hit := capture.match(t, self.recording(), self.recorded())) is not None:  # "stop and save the recording" is one thing
             return [hit]
+        if (hit := rules.asked_about(t)) is not None:
+            return [hit]
         if dogs.said(t):
             return [Intent("dogs")]
         if dogs.teach(t):
@@ -464,6 +578,8 @@ class Understanding:
 
     def _by_wording(self, text: str) -> Optional[Intent]:
         t = rules.normalize(self.mine.expand(text) or text)
+        if (hit := rules.match_move(t)) is not None:
+            return hit
         for said in dict.fromkeys((t, rules.loosen(t))):
             if (hit := capture.match(said, self.recording(), self.recorded()) or tidy.match(said) or commands.match(said, self.is_app)) is not None:
                 return hit
@@ -523,6 +639,9 @@ class Understanding:
             prev = out[-1] if out else None
             if prev is not None and prev.action == "open_app" and prev.args.get("name", "").lower() == "spotify" \
                     and s.action in ("music_play", "find_files"):
+                if s.args.get("playlist"):
+                    out[-1] = s
+                    continue
                 query = re.sub(r"^for\s+", "", s.args.get("query", "music"), flags=re.I)
                 out[-1] = Intent("music_play", {"query": query, "service": "spotify"})
                 if query == "music":  # searching for a song brings Spotify's window up by itself
@@ -579,11 +698,28 @@ class Understanding:
         meant = next((say(m) for rx, say in _UNSURE if (m := rx.fullmatch(t))), None)
         if meant is None:
             meant = self._other_verb(t)
+        if meant is None and not sure:
+            meant = self._one_word_off(t)
         if meant is None:
             meant = self._alike(text, ALIKE_AT if sure else NEARLY_AT)
             if meant and self.plan(meant)[0].action in _NOT_A_GUESS:
                 return None
         return meant if len(self.plan(meant or "")) == 1 else None
+
+    def _one_word_off(self, t: str) -> Optional[str]:
+        """The one command that has all of these words but one, if that one sounds a bit like it: "stop focus mood"."""
+        if not wordings.said_to_emerus(t):  # "turn off the fan"
+            return None
+        self.get_ready()
+        heard, found = _clean(t).split(), {}
+        for _, act, phrase in self._sounds:
+            words = _clean(phrase).split()
+            if act is None or len(words) != len(heard) or len(words) < 3 or act[0] in _NOT_A_GUESS:
+                continue
+            off = [(a, b) for a, b in zip(heard, words) if a != b]
+            if len(off) == 1 and difflib.SequenceMatcher(None, *(sound(key(w)) for w in off[0]), autojunk=False).ratio() >= WORD_AT:
+                found.setdefault(act, phrase)
+        return next(iter(found.values())) if len(found) == 1 else None
 
     def _other_verb(self, t: str) -> Optional[str]:
         """The same words after a verb that sounds alike, if that's a command about something Emerus knows."""
@@ -605,20 +741,27 @@ class Understanding:
                 found.append((like, f"{verb} {rest}"))
         return max(found)[1] if found else None
 
+    def get_ready(self) -> None:
+        """How every command sounds, worked out once. Done when Emerus starts, or the first misheard request waits for it."""
+        if self._sounds:
+            return
+        sounds: list = []
+        says = [(p, label) for label, ps in (self.base.get("examples") or {}).items() for p in ps]
+        says += [(p, c.key) for c in COMMANDS if c.more != "rest" for p in (c.do, f"{c.do} please")]
+        says += [(p, "") for p in SOUND_TOO]
+        for phrase, label in says:
+            steps = [] if label == "none" else self.plan(phrase)
+            if label == "none" or len(steps) == 1:
+                act = (steps[0].action, tuple(sorted(steps[0].args.items()))) if steps else None
+                sounds.append((sound(key(phrase)), act, phrase))
+        self._sounds = sounds  # all at once: another thread may be looking
+
     def _alike(self, text: str, at: float) -> Optional[str]:
         t = rules.loosen(rules.normalize(text))
         heard = sound(key(t))
         if len(heard) < 5 or len(t.split()) > 7 or not wordings.said_to_emerus(t):  # "turn off the fan"
             return None
-        if not self._sounds:
-            says = [(p, label) for label, ps in (self.base.get("examples") or {}).items() for p in ps]
-            says += [(p, c.key) for c in COMMANDS if c.more != "rest" for p in (c.do, f"{c.do} please")]
-            says += [(p, "") for p in SOUND_TOO]
-            for phrase, label in says:
-                steps = [] if label == "none" else self.plan(phrase)
-                if label == "none" or len(steps) == 1:
-                    act = (steps[0].action, tuple(sorted(steps[0].args.items()))) if steps else None
-                    self._sounds.append((sound(key(phrase)), act, phrase))
+        self.get_ready()
         best: dict = {}
         for said, act, phrase in self._sounds:
             if abs(len(said) - len(heard)) <= 3:

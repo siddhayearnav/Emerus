@@ -77,6 +77,9 @@ class Desktop:
         self.at = e
         return True
 
+    def in_view(self, hwnd, e, scrolled=True):
+        return e.rect[0] >= 0
+
     def pick(self, e, text):
         self.did.append(("pick", e.name, text))
         return True
@@ -341,6 +344,51 @@ def test_fill_in_a_form(tmp_path):
     r = e.handle("skip")
     assert "submit it yourself" in r.text and not e.has_pending
     assert ("press", "Submit") not in d.did
+
+
+def test_a_hidden_box_gets_nothing(tmp_path):
+    d = Desktop(elements=[el("Full name", s.BOX), el("Email", s.BOX, 1, x=-5000), el("Country", s.COMBO, 2, x=-5000), el("Submit", row=3)])
+    e = make(tmp_path, d, my_details={"name": "Maya Rao", "email": "m@example.com", "country": "India"})
+    e.handle("fill in this form")
+    assert d.did == [("type", "Full name", "Maya Rao")]
+
+
+def test_how_a_hidden_box_is_told_apart():
+    import ctypes
+    from emerus.control.windows import Windows
+    from ctypes import wintypes
+
+    class User:
+        def GetWindowRect(self, hwnd, r):
+            r._obj.left, r._obj.top, r._obj.right, r._obj.bottom = 100, 100, 1100, 900
+    w = Windows.__new__(Windows)
+    w.u, w.c, w.w = User(), ctypes, wintypes
+    for rect, seen, listed in (((200, 200, 400, 230), True, True), ((-9999, 200, -9799, 230), False, False), ((200, 2000, 400, 2030), False, True),
+                               ((200, 200, 201, 201), False, False)):
+        w.where = lambda e, rect=rect: rect
+        assert (w.in_view(1, None), w.in_view(1, None, scrolled=False)) == (seen, listed), rect
+
+
+@pytest.mark.parametrize("exe", ["store:windows security", "conemu64", "warp"])
+def test_more_programs_that_are_never_controlled(exe):
+    assert safety.off_limits(exe)
+
+
+@pytest.mark.parametrize("said", ["okay wait don't", "right, so anyway I told him about it", "sure isn't", "ok no", "yeah don’t do that", "okay hold on"])
+def test_not_a_yes(tmp_path, said):
+    from emerus.assistant import rules
+    assert not rules.said_yes(said)
+    d = Desktop(elements=[el("Delete account")])
+    e = make(tmp_path, d)
+    assert e.handle("click delete account").expects_answer
+    e.handle(said)
+    assert ("press", "Delete account") not in d.did
+
+
+@pytest.mark.parametrize("said", ["yes", "Yes, delete it.", "okay", "sure, go ahead", "yes please do it now thanks", "do it", "yeah yeah"])
+def test_a_yes(said):
+    from emerus.assistant import rules
+    assert rules.said_yes(said)
 
 
 INFO = [{"label": "GitHub", "value": "github.com/maya"}, {"label": "T-shirt size", "value": "M"}, {"label": "Grade, Class", "value": "11"},

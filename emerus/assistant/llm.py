@@ -87,6 +87,10 @@ Allowed actions:
 Output JSON only."""
 
 
+# Never through a proxy set in Windows: that would hand your words to another program.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 class LLMUnavailable(RuntimeError):
     pass
 
@@ -113,7 +117,7 @@ class OllamaClient:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:
+            with _DIRECT.open(req, timeout=timeout or self.timeout) as resp:
                 return json.loads(resp.read().decode())
         except urllib.error.HTTPError as e:
             body = e.read().decode(errors="replace")[:300]

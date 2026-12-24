@@ -25,7 +25,8 @@ _NOT_AN_APP = re.compile(r"[/\"<>|]|\.(?:bat|cmd|ps1|vbs|js|msc|html?|chm|txt|pd
 # How the speech model writes some app names. Used only when no approved app is really called that.
 _HEARD = {"cloud": "claude", "clod": "claude", "whats": "whatsapp", "what s": "whatsapp", "what s app": "whatsapp",
           "whats app": "whatsapp", "what s up": "whatsapp", "whats up": "whatsapp"}
-_GAME = re.compile(r"^URL=(?:com\.epicgames\.launcher://apps/|steam://rungameid/)", re.M | re.I)
+_LINK = re.compile(r"^\s*URL\s*=.*", re.M | re.I)
+_GAME = re.compile(r"\s*URL=(?:com\.epicgames\.launcher://apps/|steam://rungameid/)", re.I)
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,8 @@ def load(entries) -> list[App]:
 def game_link(path: str | Path) -> bool:
     """Is this an internet shortcut that starts an Epic or Steam game? Any other web link is refused."""
     try:
-        return Path(path).suffix.lower() == ".url" and bool(_GAME.search(Path(path).read_text("utf-8", "ignore")))
+        links = _LINK.findall(Path(path).read_text("utf-8", "ignore")) if Path(path).suffix.lower() == ".url" else []
+        return bool(links) and all(map(_GAME.match, links))  # every one: Windows may not use the first
     except OSError:
         return False
 

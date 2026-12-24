@@ -41,7 +41,7 @@ def test_wording(u, want, said):
     "my alarm didn't ring today", "why is do not disturb on", "I never use the calendar"])
 def test_talk_about_a_feature_is_not_a_command(u, said):
     got = one(u, said)
-    assert got is None or got.action in ("list_reminders", "chat", "find_files"), got
+    assert got is None or got.action in ("list_reminders", "chat", "find_files", "mode_status"), got
 
 
 @pytest.mark.parametrize("said", ["delete reminders", "remove my reminders", "clear deadlines"])

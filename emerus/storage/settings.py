@@ -58,6 +58,7 @@ DEFAULTS: dict[str, Any] = {
     "mail_secret": "",  # your Gmail app password, encrypted by Windows
     "mail_contacts": {},  # names you gave an address for: {"maya": "maya@example.com"}
     "chat_names": {},  # what you call a chat -> its real name, e.g. {"whatsapp:mum": "Mum 2"}
+    "whatsapp_chats": {},  # {"names": your chats, "read": the day the whole list was read}, to find a misheard name
     "message_apps": [],  # apps you let Emerus type and press Send in
     "compose_pause_seconds": 8,  # quiet after the text before Emerus asks whether to send
     "feature_control": False,
@@ -115,9 +116,11 @@ DEFAULTS: dict[str, Any] = {
     "widget_deadlines": False,
     "widget_today": False,
     "widget_positions": {},
+    "widget_edges": {},  # the screen edge each one is docked at, "" for none (see emerus/ui/dock.py)
     # Floating music island: appears at the top of the screen while music plays.
     "widget_music": True,
     "music_island_pos": [],
+    "music_island_edge": None,  # "left" or "right" stands it upright; None until it was moved
     # Optional: a link to your online calendar (see emerus/calendar/service.py). Goes online, so it needs your OK.
     "feature_calendar": False,
     "calendar_secret": "",  # its secret address (read only), encrypted by Windows for your account

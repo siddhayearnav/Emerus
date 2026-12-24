@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from typing import Callable
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation
@@ -27,10 +28,18 @@ from emerus.ui.theme import (
 # ---------------------------------------------------------------- text
 def text(value: str = "", kind: str = "body", wrap: bool = False) -> QLabel:
     """A label in one of the type styles: h1, h2, label, body, muted, caption, status, error, chip."""
-    lbl = QLabel(value)
+    lbl = QLabel()
+    lbl.setTextFormat(Qt.PlainText)  # a song title with HTML in it must not load a picture from somewhere
+    lbl.setText(value)
     lbl.setObjectName(kind)
     lbl.setWordWrap(wrap)
     return lbl
+
+
+def set_tip(w: QWidget, value: str) -> None:
+    """A tooltip that shows these words as they are. Qt would read "<img ...>" in a song title as HTML and load the
+    picture, even from another computer."""
+    w.setToolTip(f"<qt>{html.escape(value)}</qt>" if "<" in value or "&" in value else value)
 
 
 class ElidedLabel(QLabel):
@@ -219,7 +228,7 @@ def icon_button(icon: str, tip: str, slot: Callable | None = None, boxed: bool =
     b.setObjectName("iconbox" if boxed else "icon")
     side = size - 2  # inside the border. Set here because the shared style sets a button height too.
     b.setStyleSheet(f"QPushButton {{ min-width: {side}px; max-width: {side}px; min-height: {side}px; max-height: {side}px; }}")
-    b.setToolTip(tip)
+    set_tip(b, tip)
     b.setAccessibleName(tip)
     set_icon(b, icon)
     return b
@@ -354,7 +363,7 @@ class ListRow(QPushButton):
         self.setObjectName("row")  # 56 px high, set in the stylesheet
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.TabFocus)
-        self.setToolTip(title)
+        set_tip(self, title)
         self.setAccessibleName(f"{title}. {detail}" + (f". {note}" if note else ""))
         self.clicked.connect(lambda _c=False: slot())
         h = QHBoxLayout(self)
@@ -384,7 +393,7 @@ def item_row(title: str, detail: str, on_delete: Callable[[], None] | None = Non
     col.setSpacing(0)
     for value, kind in ((title, "label"), (detail, "caption")):
         lbl = ElidedLabel(value, kind)
-        lbl.setToolTip(value)
+        set_tip(lbl, value)
         col.addWidget(lbl)
     h.addLayout(col, 1)
     for w in extra:

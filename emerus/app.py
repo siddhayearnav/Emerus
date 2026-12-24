@@ -356,13 +356,15 @@ def main(argv: list[str] | None = None) -> int:
 
     calendar = CalendarService(settings.get, settings.set)  # stays offline until you link one
 
+    from emerus.compose.files import Files
     from emerus.compose.mailer import Mailer
     from emerus.compose.session import Composer
+    from emerus.compose.chats import ChatList
     from emerus.compose.whatsapp import WhatsApp
 
     mailer = Mailer(settings.get, settings.set)  # stays offline until you link Gmail, and between emails
-    message_apps = {"whatsapp": WhatsApp()} if sys.platform == "win32" else {}
-    composer = Composer(mailer, settings.get, settings.set, chats=message_apps.get)
+    message_apps = {"whatsapp": WhatsApp(known=ChatList(settings.get, settings.set))} if sys.platform == "win32" else {}
+    composer = Composer(mailer, settings.get, settings.set, chats=message_apps.get, files=Files(settings.get, search_index))
 
     from emerus import screen_recorder, screen_sound
     from emerus.ui.record_pill import RecordPill
@@ -376,6 +378,8 @@ def main(argv: list[str] | None = None) -> int:
                     calendar=calendar,
                     control=Control(), composer=composer, recording=lambda: recorder.on,
                     recorded=lambda: recorder.sound)
+    if wake is not None:
+        wake.recording, wake.ends_recording = engine.recording, engine.ends_recording
     stt.artists = engine.understanding.artists  # names to listen for after "play"
     if llm_error:
         engine.llm_status = llm_error
@@ -694,6 +698,8 @@ def main(argv: list[str] | None = None) -> int:
     calendar_timer.start(10 * 60 * 1000)
 
     widgets = WidgetManager(settings, db, on_change=lambda: window.refresh())
+    widgets.avoid = island.resting_place
+    island.settled.connect(lambda: widgets.arrange())
     window = MainWindow(settings, db, Hooks(
         submit_text=pipeline.submit_text,
         toggle_mic=mic_button,

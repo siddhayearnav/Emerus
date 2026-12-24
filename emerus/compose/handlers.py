@@ -19,15 +19,19 @@ log = logging.getLogger("emerus.compose")
 
 OFF = "Emails and messages are turned off. You can turn them on in the Emerus window, under Features."
 COMPOSE = {"compose_mail", "compose_message", "compose_resume"}
+_WHATSAPP = re.compile(r"\bwhat'?s[ -]?app\b|(?<=\bopen )what'?s up(?= and\b| then\b|,)|(?<=\bon )what'?s up$", re.I)  # how the speech model writes it
 
 
 def plan(text: str, installed: Callable[[str], bool]) -> list[Intent]:
     """The steps of a request that writes something or opens a website, or [] if it's another kind of request."""
+    text = _WHATSAPP.sub("WhatsApp", text)
     if talk.RESUME.match(text):
         return [Intent("compose_resume")]
     if talk.mail(text) is not None:
         return [Intent("compose_mail", {"said": text})]
     c = talk.chain(text, installed)
+    if (c is None or not c.then) and (who := talk.open_chat(text, installed)):
+        return [Intent("open_chat", {"app": "whatsapp", "who": who})]
     if c is not None:
         if c.then == "message":
             return [Intent("compose_message", {"app": talk.app_key(c.app or c.site), "who": c.who, "text": c.text, "show": True})]
@@ -92,6 +96,52 @@ class ComposeMixin:
         if opening is not None and opening.aloud:
             said.text = f"{opening.text} {said.text}"
         return said
+
+    def _do_open_chat(self, intent: Intent, now: datetime):
+        """"Open the physics squad group": show WhatsApp with that chat open, and leave it at that."""
+        from emerus.assistant.engine import Pending, Reply
+
+        if not self._compose_on():
+            return Reply(OFF)
+        app, who = intent.args["app"], intent.args["who"]
+        self._pending = None
+        chats, label = self.composer.chats(app), talk.APPS[app]
+        if chats is None:
+            return Reply(f"I can't open chats in {label}.", stop=True)
+        if app not in (self.setting("message_apps") or []):
+            return self._ask(Pending(intent, "message_allow"), f"Can I type and press Send in {label} from now on? I'll always ask before I send.")
+        if self.composer.draft is not None and self.composer.draft.app == app:
+            return Reply("You still have a message open. Finish it, or say cancel the message.", stop=True)
+        self.composer.working(f"Looking for {who} in {label}…")
+        try:
+            chats.show()
+            found, sure = self.composer.look(chats, app, who)
+            if not found:
+                return Reply(f"I couldn't find {who} in {label}.", stop=True)
+            if len(found) > 1 or not sure:
+                ask = f"Do you mean {found[0]}?" if len(found) == 1 else "Which one? " + ", ".join(f"{i + 1}: {n}" for i, n in enumerate(found)) + "."
+                return self._ask(Pending(intent, "which_chat", options=found), ask)
+            chats.go(found[0])
+        except (ChatError, OSError) as e:
+            return Reply(str(e), stop=True)
+        return Reply(f"{found[0]} is open.")
+
+    def _which_chat(self, p, text: str, now: datetime):
+        """The answer to "Which one?". None: it wasn't one."""
+        from emerus.assistant.engine import Reply
+
+        i = talk.choice(text, p.options)
+        if i is None:
+            return None
+        self._pending = None
+        if i < 0:
+            return Reply("Okay, I left it.")
+        try:
+            self.composer.chats(p.intent.args["app"]).go(p.options[i])
+        except (ChatError, OSError) as e:
+            return Reply(str(e), stop=True)
+        self.composer.learn(p.intent.args["app"], p.intent.args["who"], p.options[i])
+        return Reply(f"{p.options[i]} is open.")
 
     def _open_named(self, app: str, now: datetime):
         """An app Emerus can't type in: open your approved app of that name, or its website."""

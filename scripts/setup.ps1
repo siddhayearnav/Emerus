@@ -68,6 +68,23 @@ if ($LASTEXITCODE -ne 0) { Write-Host "Package install failed." -ForegroundColor
 # ---------------------------------------------------------------- Models
 New-Item -ItemType Directory -Force -Path "models\whisper", "models\piper", "models\kokoro", "models\wakeword" | Out-Null
 
+# What the downloaded files must be, byte for byte. A changed file is deleted instead of used.
+$Known = @{
+    "ggml-base.en.bin" = "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002"
+    "en_US-joe-medium.onnx" = "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2"
+    "en_US-lessac-medium.onnx" = "5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f"
+    "kokoro-v1.0.fp16.onnx" = "c1610a859f3bdea01107e73e50100685af38fff88f5cd8e5c56df109ec880204"
+    "voices-v1.0.bin" = "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
+}
+function Confirm-Model($Path) {
+    $want = $Known[(Split-Path $Path -Leaf)]
+    if ($want -and (Test-Path $Path) -and (Get-FileHash $Path -Algorithm SHA256).Hash -ne $want) {
+        Remove-Item $Path
+        Write-Host "$Path isn't the file it should be, so it was deleted. Run setup again." -ForegroundColor Red
+        exit 1
+    }
+}
+
 if ($DownloadModels) {
     $whisperUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$WhisperModel"
     $whisperOut = "models\whisper\$WhisperModel"
@@ -82,6 +99,7 @@ if ($DownloadModels) {
         if (-not (Test-Path $whisperOut)) {
             Write-Host "Downloading $WhisperModel ..."
             Invoke-WebRequest -Uri $whisperUrl -OutFile $whisperOut -UseBasicParsing
+            Confirm-Model $whisperOut
         } else { Write-Host "Already have $WhisperModel" }
 
         foreach ($v in @($PiperVoice, "en_US-lessac-medium") | Select-Object -Unique) {
@@ -89,6 +107,7 @@ if ($DownloadModels) {
                 Write-Host "Downloading Piper voice $v ..."
                 & $venvPy -m piper_tts.download_voices $v --download-dir models\piper
                 if ($LASTEXITCODE -ne 0) { & $venvPy -m piper.download_voices $v --download-dir models\piper }
+                Confirm-Model "models\piper\$v.onnx"
             } else { Write-Host "Already have $v" }
         }
 
@@ -97,6 +116,7 @@ if ($DownloadModels) {
                 Write-Host "Downloading $f ..."
                 Invoke-WebRequest -Uri "$kokoroUrl/$f" -OutFile "models\kokoro\$f.part" -UseBasicParsing
                 Move-Item "models\kokoro\$f.part" "models\kokoro\$f"
+                Confirm-Model "models\kokoro\$f"
             } else { Write-Host "Already have $f" }
         }
 

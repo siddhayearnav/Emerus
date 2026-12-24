@@ -33,11 +33,12 @@ from typing import Callable, Optional
 from urllib.parse import quote
 
 from emerus.assistant.artists import is_by, key
-from emerus.music.spotify_buttons import Button, WindowsButtons, choose, first_offer, last_song
+from emerus.music.spotify_buttons import PLAYLIST, ROW, Button, Playlist, WindowsButtons, choose, choose_playlist_row, choose_row, closest_playlist, first_offer, last_song
 
 log = logging.getLogger("emerus.spotify")
 
 PLAYING, OPENED, MISSING, WRONG = "playing", "opened", "missing", "wrong artist"
+NO_LIST, NO_NAMES = "no such playlist", "can't read the playlists"
 SHOWN, BEHIND, HIDDEN = "shown", "behind", "hidden"  # what opening Spotify led to
 SONG_TITLE = re.compile(r"\S\s+[-\u2013]\s+\S")
 
@@ -48,6 +49,11 @@ START_TIME = 25.0  # seconds Spotify may take to start and show its buttons
 SEARCH_AGAIN = 2.0  # seconds without results before the search is opened once more: a Spotify that is still starting forgets it
 GIVE_UP = 5.0  # seconds without the right button, once there are buttons, before quick search is tried
 OUT_OF_SIGHT = 1.5  # seconds a running Spotify may stay hidden before it's asked to show itself in another way
+NO_PAGE = 1.2  # seconds of only seeing the window's own buttons before a running Spotify counts as unreadable
+ROWS_COME, ROWS_SETTLE = 4.5, 1.2  # seconds the quick search may take, and after which its first song will do
+STARTS = 8.0  # seconds a chosen result may take to start on a slow connection
+PAGE_LOADS = 8.0  # seconds a playlist may take to open
+WINDOW_BUTTONS = {"", "minimize", "maximize", "restore", "close"}
 REACT = 2.5  # seconds Spotify gets to start the music before play is pressed again
 
 
@@ -55,6 +61,8 @@ REACT = 2.5  # seconds Spotify gets to start the music before play is pressed ag
 class Result:
     status: str
     title: str = ""  # "Artist - Song" when something is playing
+    playlist: str = ""
+    by: str = ""  # whose playlist it is
 
 
 def start_command(command: str, uri: str) -> Optional[tuple[str, str]]:
@@ -154,7 +162,9 @@ class WindowsDesktop:
             return False
 
     def open_app(self) -> None:
-        """Start Spotify the way a double-click does, with no link and nothing extra."""
+        """Start Spotify the way a double-click does, with no link, but with its buttons' names ready.
+        Without those it may never list them, and then songs take longer and playlists can't be found."""
+        import subprocess
         import winreg
 
         try:
@@ -164,7 +174,30 @@ class WindowsDesktop:
         if found is None or not os.path.isfile(found[0]):
             os.startfile("spotify:")  # noqa: S606
             return
-        os.startfile(found[0])  # noqa: S606
+        subprocess.Popen(f'"{found[0]}" --force-renderer-accessibility', close_fds=True, creationflags=0x8 | 0x200)  # noqa: S603
+
+    def ask_to_close(self, hwnd: int) -> None:
+        self.u.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE, like the X button
+
+    def minimized(self, hwnd: int) -> bool:
+        return bool(self.u.IsIconic(hwnd))
+
+    @property
+    def library(self) -> list[Playlist]:
+        """Your playlists at the side of the window, from the last look."""
+        return self._buttons.library
+
+    def search_open(self) -> bool:
+        return self._buttons.search_open()
+
+    def search_rows(self) -> tuple[list[str], int]:
+        return self._buttons.search_rows()
+
+    def press_named(self, hwnd: int, name: str) -> bool:
+        return self._buttons.press_named(hwnd, name)
+
+    def into_search_box(self, hwnd: int) -> bool:
+        return self._buttons.into_search_box(hwnd)
 
     def _exe(self, hwnd) -> str:
         pid = self.w.DWORD()
@@ -239,6 +272,7 @@ class WindowsDesktop:
 
 
 VK_CTRL, VK_SHIFT, VK_ENTER, VK_ESC, VK_K, VK_A = 0x11, 0x10, 0x0D, 0x1B, 0x4B, 0x41
+VK_UP, VK_DOWN = 0x26, 0x28
 VK_VOL_DOWN, VK_VOL_UP = 0xAE, 0xAF
 
 
@@ -249,6 +283,7 @@ class Spotify:
         self._sleep = sleep
         self._clock = clock
         self._note = note
+        self._search_page_fails = self._failed_before()
         self._begin()
 
     @property
@@ -284,6 +319,14 @@ class Spotify:
                 return got
             self._sleep(LOOK_EVERY)
 
+    def _failed_before(self) -> bool:
+        """Did Spotify's search page fail to load last time, less than a week ago? Then it isn't waited for again."""
+        try:
+            old = json.loads(self._note.read_text(encoding="utf-8")) if self._note else {}
+            return bool(old.get("search page failed")) and time.time() - self._note.stat().st_mtime < 7 * 86400
+        except (OSError, ValueError, AttributeError):
+            return False
+
     # ------------------------------------------------- what happened, and when
     def _begin(self) -> None:
         self._t0 = self._clock()
@@ -313,9 +356,9 @@ class Spotify:
             return
         self._mark("done")
         note = {"searched for": query, "artist": artist, "how": self._how, "result": res.status, "started": res.title,
-                "spotify was open": was_open, "seconds": self._when, "looks": self._looks}
+                "spotify was open": was_open, "search page failed": self._search_page_fails, "seconds": self._when, "looks": self._looks}
         if not self._how.startswith(("button", "play key", "it was")):
-            note["other buttons"] = list(getattr(self.d, "button_names", []))[:60]  # what was there instead
+            note["other buttons"] = [n for n in getattr(self.d, "button_names", []) if not PLAYLIST.match(n)][:60]  # what was there instead, without your playlists
         try:
             self._note.write_text(json.dumps(note, ensure_ascii=False, indent=1), encoding="utf-8")
         except OSError as e:
@@ -410,23 +453,32 @@ class Spotify:
     def _find_and_play(self, query: str, artist: str, was_open: bool) -> Result:
         before = self.now_playing()
         link = "spotify:search:" + quote(query, safe="")
-        try:
-            self.d.open_uri(link)
-        except OSError:
-            return Result(MISSING)
+        skip = self._search_page_fails and was_open and self._visible() is not None
+        if not was_open and getattr(self.d, "search_open", None) is not None and self._start():
+            # A closed Spotify opened with a link may stay out of sight. Started like an app, it has its quick search ready first.
+            skip = bool(self._wait(lambda: (w := self._visible()) and self._look(w[0]) and self.d.library, START_TIME))
+            if skip:
+                self._mark("library")
+        if not skip:
+            try:
+                self.d.open_uri(link)
+            except OSError:
+                return Result(MISSING)
 
         def right(title: str) -> bool:
             if artist:
                 return is_by(title.partition(" - ")[0], artist)
             return _words(query) <= _words(title)
 
-        res = self._press_button(link, query, artist, before, right, was_open)
+        res = None if skip else self._press_button(link, query, artist, before, right, was_open)
+        if skip:
+            self._how = "keyboard, because Spotify " + ("had to be started" if not was_open else "couldn't load its search page last time")
         if res is None and (win := self._visible()):
             self._mark("quick search")
             res = self._quick_search(win[0], query, artist, before, right)
         if res is None:
             return Result(OPENED)
-        if res.status == PLAYING and artist and not right(res.title):
+        if res.status == PLAYING and artist and not right(res.title) and not (res.by and is_by(res.by, artist)):
             self.pause()  # better silent than the wrong artist
             return Result(WRONG, res.title)
         return res
@@ -472,7 +524,14 @@ class Spotify:
             else:
                 over = now - start >= START_TIME
             failed = failed + 1 if any(n.strip().lower() == "reload page" for n in getattr(self.d, "button_names", [])) else 0
-            if over or win and failed >= 3:  # no results will come on that page, but quick search still works
+            if win and failed >= 3:  # no results will come on that page, but quick search still works
+                self._search_page_fails = True
+                return None
+            if win and was_open and seen is None and shown is not None and now - shown >= NO_PAGE \
+                    and all(n.strip().lower() in WINDOW_BUTTONS for n in getattr(self.d, "button_names", [""])) and getattr(self.d, "button_names", None):
+                self._how = "keyboard, because Spotify doesn't list its buttons"
+                return None
+            if over:
                 return None
             if not again and seen is not None and now - seen >= SEARCH_AGAIN:
                 again = True
@@ -485,6 +544,14 @@ class Spotify:
 
     def _quick_search(self, hwnd: int, query: str, artist: str, before: str, right: Callable[[str], bool]) -> Result:
         """Spotify's own quick search: Ctrl+K, type, Shift+Enter starts the first result."""
+        if self._open_search(hwnd):
+            if not self._keys(hwnd, lambda: self.d.type_text(query)):
+                return Result(OPENED)
+            started = self._start_row(hwnd, lambda rows: choose_row(rows, query, artist), -1 if artist else 0)
+            if started is not None:
+                return started
+            self._how += "; and no result matched"
+            return Result(OPENED)  # its results stay on the screen
         title = ""
         # Results come from Spotify's servers, and until they arrive it shows songs you
         # played before. So wait for them, and if the wrong thing started, look again.
@@ -509,9 +576,171 @@ class Spotify:
                 break
         if title:
             self._mark("music")
+            if self.d.in_front():
+                self.d.keys(VK_ESC)  # left open, it covers Spotify and ignores the next search
             return Result(PLAYING, title)
         self._keys(hwnd, lambda: self.d.keys(VK_ESC))  # leave the search results showing
         return Result(OPENED)
+
+    # ------------------------------------------------------------- playlists
+    def play_playlist(self, name: str, restarting: Callable[[], None] = lambda: None) -> Result:
+        """Start one of your playlists, or one that Spotify finds by that name. Nothing else is started if there's none.
+        Its page is opened first and its own play button pressed, so what plays is sure to be that playlist."""
+        name = re.sub(r"[\x00-\x1f\x7f]+", " ", name).strip()[:100]
+        self._begin()
+        self._how = "playlist"
+        was_open = self.d.spotify_window() is not None
+        res = self._playlist(name, was_open, restarting)
+        self._write_note(name, "", res, was_open)
+        return res
+
+    def _playlist(self, name: str, was_open: bool, restarting: Callable[[], None]) -> Result:
+        win = self._with_library(was_open, restarting)
+        if isinstance(win, str):
+            return Result(win)
+        hwnd = win[0]
+        found = closest_playlist(name, self.d.library)
+        if found is None and key(name) == "likedsongs":
+            found = Playlist("Liked Songs", "", lambda: self.d.open_uri("spotify:collection:tracks"))
+        if found is None:
+            self._mark("quick search")
+            return self._search_playlist(hwnd, name) or Result(NO_LIST)
+        self._mark("found")
+        if found.by:  # starting it from the quick search is faster than opening its page, if it's surely the same one
+            if res := self._search_playlist(hwnd, found.name, found.by):
+                if res.status == PLAYING:
+                    return res
+        return self._open_and_play(hwnd, found)
+
+    def _with_library(self, was_open: bool, restarting: Callable[[], None]):
+        """Spotify's window once it lists your playlists, or what went wrong."""
+        if not was_open and not self._start():
+            return MISSING
+        for again in (False, True):
+            win = self._wait(self._visible, START_TIME if not was_open or again else OUT_OF_SIGHT) or self.d.spotify_window()
+            if not win:
+                return MISSING
+            if self.d.minimized(win[0]) or not win[2]:
+                self.d.focus(win[0])  # a minimized window has no playlists to read
+            since = self._clock()
+
+            def ready():
+                w = self.d.spotify_window()
+                return w if w and self._look(w[0]) is not None and self.d.library else None
+
+            if got := self._wait(ready, 3.0 if was_open and not again else START_TIME):
+                self._mark("library")
+                return got
+            if again or not was_open or self._clock() - since < 1:
+                break
+            # Spotify was opened without its names. Asking for a playlist changes the music anyway, so start it again with them.
+            restarting()
+            self._mark("restarted")
+            self.d.ask_to_close(win[0])
+            if not self._wait(lambda: self.d.spotify_window() is None, 5.0) or not self._start():
+                break
+        return NO_NAMES
+
+    def _open_search(self, hwnd: int) -> bool:
+        """Open the quick search with the cursor in it and its words selected. False if that can't be seen."""
+        if getattr(self.d, "search_open", None) is None or not self._keys(hwnd, lambda: self.d.keys(VK_CTRL, VK_K)):
+            return False
+        # Still open from before, it can be there without the cursor, and then ignores every key.
+        if not self._wait(self.d.search_open, 1.2) and not self.d.into_search_box(hwnd):
+            return False
+        return self._keys(hwnd, lambda: self.d.keys(VK_CTRL, VK_A))
+
+    def _start_row(self, hwnd: int, pick: Callable[[list[str]], int], otherwise: int = -1) -> Optional[Result]:
+        """Wait for the result that `pick` wants, go to it, check that it's the selected one, and start it.
+        If it never comes, start the song at place `otherwise`, or nothing."""
+        since, seen = self._clock(), []  # when the results last changed
+        end = self._clock() + ROWS_COME
+        rows, at, want = [], -1, -1
+        while self._clock() < end:
+            rows, at = self.d.search_rows()
+            if rows != seen:
+                since, seen = self._clock(), rows
+            want = pick(rows)
+            if want < 0 and otherwise >= 0 and rows and self._clock() - since >= ROWS_SETTLE:
+                want = next((i for i, r in enumerate(rows) if r.endswith("(Track)")), -1)
+            if want >= 0 and at == want:
+                break
+            if want >= 0 and at >= 0:
+                move = VK_DOWN if want > at else VK_UP
+                if not self._keys(hwnd, lambda: [self.d.keys(move) for _ in range(abs(want - at))]):
+                    return None
+            self._sleep(0.08)
+        if want < 0 or at != want:
+            return None
+        self._mark("found")
+        self._how += f"; result: {rows[want]}"
+        before, pressed = self.now_playing(), self._clock()
+        if not self._keys(hwnd, lambda: self.d.keys(VK_SHIFT, VK_ENTER)):
+            return None
+        row = ROW.match(rows[want])
+        what, _, who = row["what"].rpartition(" by ") if row and row["kind"] != "Artist" else ("", "", row["what"] if row else "")
+
+        def started() -> str:
+            title = self.now_playing()
+            artist, _, song = title.partition(" - ")
+            fits = {"Track": key(song)[:12] == key(what)[:12], "Artist": is_by(artist, who) or self._clock() - pressed >= 3}.get(row["kind"], True) if row else True
+            # An artist's songs can be under somebody they sang with. Otherwise a title that doesn't fit is a song you asked for before, starting late. One that stays the same has
+            # started again if it fits; for a playlist nothing shows that, so it has to change.
+            return title if title and fits and (title != before or row and row["kind"] == "Track" and self._clock() - pressed >= 1) else ""
+
+        title = self._wait(started, STARTS)
+        if self.d.in_front():
+            self.d.keys(VK_ESC)  # left open, it covers Spotify
+        if title:
+            self._mark("music")
+        name, _, by = row["what"].rpartition(" by ") if row else ("", "", "")
+        return Result(PLAYING if title else OPENED, title or "", name, by)
+
+    def _search_playlist(self, hwnd: int, name: str, by: str = "") -> Optional[Result]:
+        if not self._open_search(hwnd) or not self._keys(hwnd, lambda: self.d.type_text(name)):
+            return None
+        since = self._clock()
+        res = self._start_row(hwnd, lambda rows: next((i for i, r in enumerate(rows) if key(r) == key(f"{name} by {by} (Playlist)")), -1) if by else choose_playlist_row(rows, name, 0.95 if self._clock() - since < 2.5 else 0.78))
+        if res is None:
+            self._keys(hwnd, lambda: self.d.keys(VK_ESC))
+        return res
+
+    def _open_and_play(self, hwnd: int, found: Playlist) -> Result:
+        before, want = self.now_playing(), key(found.name)
+        found.open()
+        end, reloaded = self._clock() + PAGE_LOADS, False
+        while self._clock() < end:
+            buttons = self._look(hwnd) or []
+            names = [n.strip() for n in getattr(self.d, "button_names", [])]
+            if before and any(key(n[6:]) == want for n in names if n.lower().startswith("pause ")):
+                self._how = "that playlist was already playing"
+                return Result(PLAYING, before, found.name, found.by)
+            button = next((b for b in buttons if b.name.lower().startswith("play ") and key(b.name[5:]) == want), None)
+            if button:
+                button.press()
+                self._mark("pressed")
+                self._how = f"button: {button.name}"
+                title = self._wait(lambda: (t := self.now_playing()) and t != before and t, 5) or self.now_playing()
+                if title:
+                    self._mark("music")
+                return Result(PLAYING if title else OPENED, title, found.name, found.by)
+            if not reloaded and any(n.lower() == "reload page" for n in names):
+                reloaded = True  # after one page has failed, Spotify shows the error on every other page too
+                self._reload(hwnd)
+                again = closest_playlist(found.name, self.d.library, at=0.95)
+                if again is not None:
+                    again.open()
+                end = self._clock() + PAGE_LOADS
+            self._sleep(LOOK_EVERY)
+        self._how = "the playlist's page didn't open"
+        return Result(OPENED, "", found.name, found.by)
+
+    def _reload(self, hwnd: int) -> None:
+        press = getattr(self.d, "press_named", None)
+        if press is not None and press(hwnd, "reload page"):
+            self._mark("reloaded")
+            self._sleep(1.0)
+            self._wait(lambda: self._look(hwnd) is not None and self.d.library, 6)
 
     def _play_anything(self, was_open: bool) -> Result:
         """Go on with what you had on last. If there's nothing, start the first thing Spotify offers."""
@@ -557,7 +786,8 @@ class Spotify:
         """Press keys only if Spotify is in front."""
         if not self.d.in_front():
             self.d.focus(hwnd)
-            self._sleep(0.3)
+            self._wait(self.d.in_front, 0.3)
+            self._sleep(0.05)
         if not self.d.in_front():
             log.info("Spotify isn't in front, so no keys were sent.")
             return False

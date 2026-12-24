@@ -8,6 +8,7 @@ host through only while an email is being sent or the link is being tested, then
 from __future__ import annotations
 
 import logging
+import mimetypes
 import re
 import smtplib
 import ssl
@@ -15,7 +16,7 @@ import threading
 from datetime import datetime
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
-from typing import Callable
+from typing import Callable, Sequence
 
 from emerus import netguard
 from emerus.calendar import secret
@@ -106,8 +107,9 @@ class Mailer:
         except (OSError, smtplib.SMTPException):
             pass
 
-    def send(self, to: list[str], cc: list[str], bcc: list[str], subject: str, body: str) -> None:
-        """Send one email, once. It never tries again by itself."""
+    def send(self, to: list[str], cc: list[str], bcc: list[str], subject: str, body: str,
+             files: Sequence[tuple[str, bytes]] = ()) -> None:
+        """Send one email, once. It never tries again by itself. `files`: (name, what's in it)"""
         approved = (self.get("online_integrations") or {}).get("mail") or {}
         if not self.linked() or not approved.get("approved") or approved.get("host") != HOST:
             raise MailError(NOT_LINKED)
@@ -128,8 +130,13 @@ class Mailer:
         msg["Date"] = formatdate(localtime=True)
         msg["Message-ID"] = make_msgid(domain=me.partition("@")[2])
         msg.set_content(body.rstrip() + "\n")
+        for name, data in files:
+            kind = (mimetypes.guess_type(name)[0] or "application/octet-stream").split("/")
+            msg.add_attachment(data, maintype=kind[0], subtype=kind[1], filename=name)
         with self._lock, _online():
             smtp = self._sign_in(me, password)
+            if files and getattr(smtp, "sock", None) is not None:  # the limit counts for the whole upload, so slow internet needs more
+                smtp.sock.settimeout(TIMEOUT * 2 + sum(len(d) for _, d in files) / 60_000)
             try:
                 refused = smtp.send_message(msg, me, everyone)
             except smtplib.SMTPRecipientsRefused:
@@ -139,7 +146,7 @@ class Mailer:
             except (OSError, smtplib.SMTPException):  # cut off halfway: nobody can tell from here
                 raise MailError("The connection broke while sending. Check your Sent folder before you try again.", maybe_sent=True) from None
             finally:
-                self._quit(smtp)
+                threading.Thread(target=self._quit, args=(smtp,), daemon=True).start()  # Gmail has it, so you don't wait for the goodbye
         if refused:
             raise MailError(f"It went out, but not to {', '.join(refused)}: Gmail didn't accept that address.", maybe_sent=True)
 

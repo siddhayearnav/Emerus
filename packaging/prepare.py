@@ -13,7 +13,7 @@ from emerus import __version__  # noqa: E402
 BUNDLED = ["PySide6", "PySide6_Essentials", "PySide6_Addons", "shiboken6", "numpy", "sounddevice", "cffi", "pycparser", "pywhispercpp", "piper-tts",
            "onnxruntime", "mutagen", "icalendar", "recurring-ical-events", "x-wr-timezone", "python-dateutil", "six", "tzdata",
            "typing_extensions", "comtypes", "requests", "urllib3", "idna", "certifi", "charset-normalizer", "tqdm", "platformdirs", "pathvalidate",
-           "winrt-runtime", "winrt-Windows.Media.Control", "pyinstaller"]
+           "winrt-runtime", "winrt-Windows.Media.Control", "winrt-Windows.Storage.Streams", "winrt-Windows.Foundation", "pyinstaller"]
 OTHERS = """Speech model: ggml-base.en (whisper.cpp's version of OpenAI Whisper), made smaller by Emerus. MIT License, Copyright (c) 2022 OpenAI.
 Voice: en_US-joe-medium, from rhasspy/piper-voices. Public domain (CC0).
 Speech sounds: eSpeak NG, inside Piper. GNU General Public License, version 3 or later.

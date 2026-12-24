@@ -10,7 +10,7 @@ import logging
 import time
 
 from emerus.compose import address, sites, talk
-from emerus.compose.session import BODY, PICK, REVIEW, TO, WHO, Say
+from emerus.compose.session import BODY, FILE, PICK, PICK_FILE, REVIEW, TO, WHO, Say
 
 log = logging.getLogger("emerus.pipeline")
 
@@ -32,7 +32,7 @@ class ComposingMixin:
         c = self.engine.composer
         if c is None:
             return
-        say = {"typed": c.typed, "send": c.send, "cancel": c.cancel, "park": c.park, "resume": c.resume,
+        say = {"typed": c.typed, "send": c.send, "cancel": c.cancel, "park": c.park, "resume": c.resume, "attach": c.attach_path, "drop_file": c.drop_file,
                "mail": lambda: c.start_mail("write an email")}[what](*args)
         self._compose_say(say)
         self._idle_state()
@@ -61,7 +61,7 @@ class ComposingMixin:
             return SENTENCE
         if c.step == TO:
             return SHORT if address.heard(text) else THINKING  # letters are said slowly
-        return SHORT if c.step in (WHO, PICK) else SENTENCE
+        return SHORT if c.step in (WHO, PICK, FILE, PICK_FILE) else SENTENCE
 
     def _compose_tick(self) -> None:
         if not self.voice_ok or time.monotonic() < self._deaf_until:
@@ -93,7 +93,7 @@ class ComposingMixin:
         if called == "":
             return
         words = called or text
-        mine = talk.edit(words) or any(rx.match(words) for rx in (talk.YES, talk.NO, talk.DONE, talk.CANCEL, talk.LATER))
+        mine = talk.edit(words) or talk.attach(words) or any(rx.match(words) for rx in (talk.YES, talk.NO, talk.DONE, talk.CANCEL, talk.LATER))
         if (called or not spoken) and not mine and self.engine.knows(words):
             self._process_text(words, spoken=spoken, aside=True)  # "Hey Emerus, pause the music"
             return

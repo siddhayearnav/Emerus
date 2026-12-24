@@ -36,7 +36,8 @@ a = Analysis(
               "PySide6.QtWebEngineWidgets", "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtPdf", "PySide6.Qt3DCore", "PySide6.QtCharts"],
 )
 # Parts of Qt that come along but Emerus never uses.
-UNUSED = ("opengl32sw", "qt6quick", "qt6qml", "qt6pdf", "qpdf", "virtualkeyboard")
+UNUSED = ("opengl32sw", "qt6quick", "qt6qml", "qt6pdf", "qpdf", "virtualkeyboard",
+          "libcrypto-3-x64", "libssl-3-x64")  # OpenSSL for Qt, picked up from whatever program is on PATH. Python has its own
 a.binaries = [b for b in a.binaries if not any(u in b[0].lower() for u in UNUSED)]
 a.datas = [d for d in a.datas if "translations" not in d[0].lower()]
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="Emerus", console=False, upx=False,

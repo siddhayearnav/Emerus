@@ -16,7 +16,7 @@ from emerus.storage.settings import Settings
 # ------------------------------------------------------------------ addresses
 @pytest.mark.parametrize("said, right", [
     ("maya dot k at gmail dot com", "maya.k@gmail.com"), ("Maya@Example.com.", "maya@example.com"),
-    ("M-A-Y-A at gmail.com", "maya@gmail.com"), ("t e a m 2 at outlook dot com", "team2@outlook.com"),
+    ("M-A-Y-A at gmail.com", "maya@gmail.com"), ("g s q a 2 at example dot com", "gsqa2@example.com"),
     ("maya two thousand six at the rate gmail dot com", "maya2006@gmail.com"),
     ("sam underscore lee ninety nine at school dot edu dot in", "sam_lee99@school.edu.in"),
     ("maya gmail.com", "maya@gmail.com"), ("maya at gmail", "maya@gmail.com"), ("double e four at example dot com", "ee4@example.com"),
@@ -77,7 +77,7 @@ class Post:
 
 
 class Chat:
-    names = ["Maya", "team 2", "Team 2026", "Sam Lee", "Samir"]
+    names = ["Maya", "gsqa 2", "Gsqa 2026", "Sam Lee", "Samir"]
 
     def __init__(self):
         self.opened, self.box, self.sent, self.shown, self.fail = None, "", [], 0, None
@@ -228,13 +228,13 @@ def test_not_linked_hands_it_to_gmail(c):
 
 # ------------------------------------------------------------------- messages
 def test_a_message(c):
-    say = c.start_message("whatsapp", "team 2")
-    assert c.chat.opened == "team 2" and say.text.endswith("Go ahead.")
+    say = c.start_message("whatsapp", "gsqa 2")
+    assert c.chat.opened == "gsqa 2" and say.text.endswith("Go ahead.")
     c.hear("Hey, are you coming?")
     assert c.chat.box == "Hey, are you coming?" and not c.chat.sent  # it's in the box, not sent
     assert "Should I send it?" in c.hear("that's it").text
     c.hear("yes")
-    assert c.chat.sent == [("team 2", "Hey, are you coming?")]
+    assert c.chat.sent == [("gsqa 2", "Hey, are you coming?")]
 
 
 def test_several_chats_match(c):
@@ -477,9 +477,9 @@ def test_youtube(e):
 
 
 def test_whatsapp_asks_once_then_opens_the_chat(e):
-    assert "from now on?" in e.handle("open whatsapp and message team 2").text and not e.chat.shown
+    assert "from now on?" in e.handle("open whatsapp and message gsqa 2").text and not e.chat.shown
     r = e.handle("yes")
-    assert e.chat.shown == 1 and e.chat.opened == "team 2" and "Go ahead" in r.text
+    assert e.chat.shown == 1 and e.chat.opened == "gsqa 2" and "Go ahead" in r.text
     e.composer.cancel()
     e.handle("message Maya")
     assert e.chat.opened == "Maya" and e.chat.shown == 1  # not told to open it, so it stays in the background
@@ -522,3 +522,20 @@ def test_a_made_up_word_after_thats_it(c):
 def test_names_you_use_are_hints_for_the_speech_model(e):
     e.s.set("mail_contacts", {"maya": "maya@example.com"})
     assert "Maya" in e.speech_prompt()
+
+
+def test_two_chats_with_the_very_same_name_are_not_guessed(wa):
+    wa.d.chats = ["Maya", "Sam Lee", "Maya"]
+    with pytest.raises(ChatError, match="Two chats are called Maya"):
+        wa.find("maya")
+
+
+def test_a_chat_match_is_kept_only_once_the_message_is_sent(c):
+    c.start_message("whatsapp", "sam l", "hello there")
+    if c.step == "pick":
+        c.hear("the first one")
+    assert c.draft.chat == "Sam Lee" and not c.keep.get("chat_names")
+    if c.step != REVIEW:
+        c.hear("that's it")
+    assert c.hear("yes").text == "Sent to Sam Lee."
+    assert list(c.keep["chat_names"].values()) == ["Sam Lee"]

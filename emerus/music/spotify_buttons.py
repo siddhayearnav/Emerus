@@ -20,14 +20,17 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from emerus.assistant.artists import is_by, key
+from emerus.assistant.artists import is_by, key, sound
 
 log = logging.getLogger("emerus.spotify")
 
-BUTTON, INVOKE = 50000, 10000  # UI Automation's numbers for "a button" and "can be pressed"
-CONTROL_TYPE, NAME, ENABLED, RECTANGLE = 30003, 30005, 30010, 30001
-DESCENDANTS = 4
+BUTTON, LIST_ITEM, EDIT, COMBO, INVOKE = 50000, 50007, 50004, 50003, 10000  # UI Automation's numbers for "a button" and "can be pressed"
+CONTROL_TYPE, NAME, ENABLED, RECTANGLE, SELECTED = 30003, 30005, 30010, 30001, 30079
+CHILDREN, DESCENDANTS = 2, 4
 PATIENCE = 4.0  # seconds one look or press may take before going on without its answer
+PLAYLIST = re.compile(r"^(?P<name>.+?)\s+(?:Pinned\s+)?Playlist\s+\u2022\s*(?P<by>.*)$", re.S)  # "gym Playlist \u2022 maya", in Your Library
+ROW = re.compile(r"^(?P<what>.+?)\s+\((?P<kind>Track|Playlist|Album|Artist)\)$", re.S)  # "gym by maya (Playlist)", in the quick search
+SEARCH_BOX = "What do you want"  # how the name of the quick search's box starts
 FAILURES = 10  # looks in a row that may go wrong before this way counts as not working
 
 
@@ -65,6 +68,31 @@ def first_offer(buttons: list[Button]) -> Optional[Button]:
     return next((b for b in buttons if b.enabled and re.match(r"play\s+\S", b.name, re.I)), None)
 
 
+@dataclass
+class Playlist:
+    name: str
+    by: str
+    open: Callable[[], None]
+
+
+def closest_playlist(name: str, lists: list[Playlist], at: float = 0.78) -> Optional[Playlist]:
+    """The playlist you mean, going by letters and by sound, or None if none is clearly close."""
+    want = key(name)
+    words = set(re.findall(r"\w+", name.lower()))
+    best, how_close = None, 0.0
+    for p in lists:
+        k = key(p.name)
+        if not k or not want:
+            continue
+        score = max(difflib.SequenceMatcher(None, want, k, autojunk=False).ratio(),
+                    difflib.SequenceMatcher(None, sound(want), sound(k), autojunk=False).ratio() - 0.03)
+        if k != want and words <= set(re.findall(r"\w+", p.name.lower())):
+            score = max(score, 0.85)  # "gym" is also "gym 2026"
+        if score > how_close:
+            best, how_close = p, score
+    return best if how_close >= at else None
+
+
 def _song(named: list[tuple[str, Button]], query: str, artist: str) -> Optional[Button]:
     want = key(query)
     if artist and want == key(artist):
@@ -86,6 +114,22 @@ def _song(named: list[tuple[str, Button]], query: str, artist: str) -> Optional[
     return best if how_close >= 0.78 else None
 
 
+def choose_row(rows: list[str], query: str, artist: str = "") -> int:
+    """Which quick search result is what was asked for, or -1 if none clearly is. The same choice as between play buttons."""
+    named = [Button(f"Play {m['what']}", lambda: None, top=i) for i, name in enumerate(rows) if (m := ROW.match(name))]
+    for kinds in (("Track", "Artist"), ("Playlist", "Album")):  # "vice city" is a song before it's somebody's playlist
+        if hit := choose([b for b in named if ROW.match(rows[b.top])["kind"] in kinds], query, artist):
+            return hit.top
+    return -1
+
+
+def choose_playlist_row(rows: list[str], name: str, at: float = 0.78) -> int:
+    lists = [Playlist((m["what"].rpartition(" by ")[0] or m["what"]).strip(), m["what"].rpartition(" by ")[2], lambda: None)
+             for r in rows if (m := ROW.match(r)) and m["kind"] == "Playlist"]
+    hit = closest_playlist(name, lists, at)
+    return -1 if hit is None else next(i for i, r in enumerate(rows) if r.startswith(f"{hit.name} by {hit.by} ("))
+
+
 class WindowsButtons:
     """UI Automation on its own thread, because it must not share one with Qt."""
 
@@ -96,6 +140,7 @@ class WindowsButtons:
         self._failed = 0  # looks in a row that went wrong
         self._late: Optional[concurrent.futures.Future] = None  # the last job, which may still be going
         self.names: list[str] = []  # of all buttons in the last look
+        self.library: list[Playlist] = []  # your playlists that Spotify showed at the side in the last look
 
     def get_ready(self) -> None:
         """Load what's needed in the background, so your first song doesn't wait for it."""
@@ -145,7 +190,7 @@ class WindowsButtons:
             cache.AddProperty(wanted)
         found = uia.ElementFromHandle(hwnd).FindAllBuildCache(
             DESCENDANTS, uia.CreatePropertyCondition(CONTROL_TYPE, BUTTON), cache)
-        out, names = [], []
+        out, names, library = [], [], []
         for i in range(found.Length):
             el = found.GetElement(i)
             name = el.CachedName or ""
@@ -153,8 +198,58 @@ class WindowsButtons:
             if re.match(r"play\b|pause$", name, re.I):
                 out.append(Button(name, lambda el=el: self._run(lambda: self._press(el)),
                                   bool(el.CachedIsEnabled), el.CachedBoundingRectangle.top))
-        self.names = names
+            elif m := PLAYLIST.match(name):
+                library.append(Playlist(m["name"].strip(), m["by"].strip(), lambda el=el: self._run(lambda: self._press(el))))
+        self.names, self.library = names, library
         return out
+
+    def _all(self, hwnd: int, kind: int) -> list:
+        uia = self._start()
+        cache = uia.CreateCacheRequest()
+        cache.AddProperty(NAME)
+        found = uia.ElementFromHandle(hwnd).FindAllBuildCache(DESCENDANTS, uia.CreatePropertyCondition(CONTROL_TYPE, kind), cache)
+        return [found.GetElement(i) for i in range(found.Length)]
+
+    def search_open(self) -> bool:
+        """Is the cursor in the quick search? Its box has it, or the first result once there are some."""
+        def look():
+            name = self._start().GetFocusedElement().CurrentName or ""
+            return name.startswith(SEARCH_BOX) or bool(ROW.match(name))
+        return bool(self._run(look, busy=False))
+
+    def search_rows(self) -> tuple[list[str], int]:
+        """The names of the results in the open quick search, and which one Enter would take (-1 for none)."""
+        def look():
+            uia = self._start()
+            at = uia.GetFocusedElement()
+            if not ROW.match(at.CurrentName or ""):
+                return [], -1
+            cache = uia.CreateCacheRequest()
+            for wanted in (NAME, SELECTED):
+                cache.AddProperty(wanted)
+            found = uia.ControlViewWalker.GetParentElement(at).FindAllBuildCache(
+                CHILDREN, uia.CreatePropertyCondition(CONTROL_TYPE, LIST_ITEM), cache)
+            rows = [found.GetElement(i) for i in range(found.Length)]
+            return ([el.CachedName or "" for el in rows],
+                    next((i for i, el in enumerate(rows) if el.GetCachedPropertyValue(SELECTED)), -1))
+        return self._run(look, busy=([], -1)) or ([], -1)
+
+    def press_named(self, hwnd: int, name: str) -> bool:
+        def job():
+            el = next((el for el in self._all(hwnd, BUTTON) if (el.CachedName or "").strip().lower() == name), None)
+            if el is not None:
+                self._press(el)
+            return el is not None
+        return bool(self._run(job, busy=False))
+
+    def into_search_box(self, hwnd: int) -> bool:
+        """Put the cursor in the open quick search. It can be open without it, and then ignores every key."""
+        def job():
+            box = next((el for kind in (COMBO, EDIT) for el in self._all(hwnd, kind) if (el.CachedName or "").startswith(SEARCH_BOX)), None)
+            if box is not None:
+                box.SetFocus()
+            return box is not None
+        return bool(self._run(job, busy=False))
 
     def _press(self, el) -> None:
         el.GetCurrentPattern(INVOKE).QueryInterface(self._u.IUIAutomationInvokePattern).Invoke()

@@ -177,6 +177,7 @@ _RULES: list[tuple[str, Out]] = [
 
     # ---- removing reminders
     (r"(?:delete|remove|cancel|clear|erase|drop|wipe|get rid of|forget|scrap)\s+(?:out\s+)?(?:every|each|every single|all(?: of)?(?: the| my)?|(?:my|the) (?:entire|whole))\s+reminders?(?: list)?", "delete all reminders"),
+    (r"(?:get rid of|forget|erase|drop|scrap|ditch)\s+(?:the\s+|my\s+)(?!(?:last|next|first|second|that|this|all|whole|entire|\d\S*)\b)(?P<x>\S.*?)\s+reminder", "delete the reminder to {x}"),
     (r"(?:get rid of|forget|erase|drop|scrap)\s+(?!me\b)(?P<x>(?:the\s+|my\s+|all\s+)?.*\breminders?\b.*)", "delete {x}"),
     (r"(?:delete|remove|cancel|clear)\s+(?:the\s+|my\s+)(?!(?:last|next|first|that|this|all)\b)(?P<x>\S.*?)\s+reminder", "delete the reminder to {x}"),
     (r"i (?:don'?t|do not|no longer) (?:need|want)\s+(?:the\s+|that\s+|my\s+)(?P<x>\S.*?)\s+reminder(?:\s+any ?more)?", "delete the reminder to {x}"),

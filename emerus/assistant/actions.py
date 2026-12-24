@@ -36,11 +36,13 @@ from typing import Any
 # name -> allowed argument names
 ALLOWED_ACTIONS: dict[str, set[str]] = {
     "create_reminder": {"text", "when_text", "repeat_text"},
+    "move_item": {"target", "kind", "when_text", "shift_minutes", "sure"},  # "move the gym reminder to 7". Without the word reminder it isn't sure
     "followup_move": {"when_text", "shift_minutes"},  # "move that to 5pm", "an hour later"
     "followup_cancel": set(),  # "cancel it", right after making or hearing a reminder
     "snooze": {"minutes"},
     "run_routine": {"name"},
     "list_routines": set(),
+    "make_routine": {"name", "said"},  # said: its steps, in your words. Saved only after your yes
     "find_files": {"query"},
     "sort_files": {"folder", "how"},  # "clean up my downloads"; shows the plan and waits for your yes
     "move_files": {"what", "folder", "to", "into"},  # "move the PDFs from downloads to documents"; the same
@@ -58,7 +60,7 @@ ALLOWED_ACTIONS: dict[str, set[str]] = {
     "daily_brief": set(),
     "calendar_list": {"range", "when_text"},  # needs a linked calendar
     "calendar_add": set(),  # only explains that Emerus can't: the link is read only
-    "music_play": {"query", "service", "show"},  # show: "open Spotify and ...", so bring up its window as well
+    "music_play": {"query", "service", "show", "playlist"},  # playlist: the query is the name of one. show: "open Spotify and ...", so bring up its window as well
     "music_pause": set(),
     "music_resume": set(),
     "music_stop": set(),
@@ -90,10 +92,12 @@ ALLOWED_ACTIONS: dict[str, set[str]] = {
     "compose_mail": {"said"},  # starts a draft. Sending needs your yes, see compose/session.py
     "compose_message": {"app", "who", "text", "show"},
     "compose_resume": set(),
+    "open_chat": {"app", "who"},  # only shows a WhatsApp chat or group
     "dnd_on": {"minutes", "until"},  # until: "6 pm"
     "dnd_off": set(),
     "lockin_on": {"minutes", "until"},
     "lockin_off": set(),
+    "mode_status": {"mode"},  # "am I locked in?": an answer, never a switch
     "start_dictation": set(),
     "pause_listening": set(),
     "get_time": {"what"},  # "date", or the time
@@ -111,7 +115,7 @@ SCREEN_KEYS = {"enter", "escape", "tab", "space", "backspace", "delete", "up", "
                "back", "forward", "zoom in", "zoom out"}
 MAX_TYPED_CHARS = 1000
 MAX_SAID_CHARS = 2000
-OWN_WORDS = {"compose_mail", "compose_message", "compose_resume", "open_site", "site_search"}
+OWN_WORDS = {"open_chat", "compose_mail", "compose_message", "compose_resume", "open_site", "site_search"}
 MAX_REMINDER_CHARS = 200
 MAX_QUERY_CHARS = 100
 MAX_REPLY_CHARS = 300
@@ -206,7 +210,13 @@ def validate(intent: Intent) -> Intent:
             args["when_text"] = clean_text(args["when_text"], 100)
         if "repeat_text" in args:
             args["repeat_text"] = clean_text(args["repeat_text"], 100)
-    elif a == "followup_move":
+    elif a == "make_routine":
+        for key, longest in (("name", 40), ("said", 600)):
+            if key in args:
+                args[key] = clean_text(args[key], longest)
+    elif a in ("followup_move", "move_item"):
+        if "target" in args:
+            args["target"] = clean_text(args["target"], 100)
         if "when_text" in args:
             args["when_text"] = clean_text(args["when_text"], 100)
         if "shift_minutes" in args:
@@ -273,8 +283,9 @@ def validate(intent: Intent) -> Intent:
             args["query"] = clean_text(args["query"], MAX_QUERY_CHARS)
         if args.get("service") != "spotify":
             args.pop("service", None)
-        if args.get("show") is not True:
-            args.pop("show", None)
+        for flag in ("show", "playlist"):
+            if args.get(flag) is not True:
+                args.pop(flag, None)
     elif a == "get_time":
         if args.get("what") != "date":
             args.pop("what", None)
@@ -304,7 +315,7 @@ def validate(intent: Intent) -> Intent:
                 args[key] = clean_text(args[key], most)
         if a in ("open_site", "site_search") and args.get("site") not in (sites.SITES if a == "open_site" else sites.SEARCH):
             raise ValidationError("that website isn't on the list")
-        if a == "compose_message" and args.get("app") not in talk.APPS:
+        if a in ("compose_message", "open_chat") and args.get("app") not in talk.APPS:
             raise ValidationError("that isn't an app for messages")
     elif a in ("dnd_on", "lockin_on"):
         if "minutes" in args:

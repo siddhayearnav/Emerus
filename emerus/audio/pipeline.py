@@ -32,6 +32,7 @@ from PySide6.QtCore import QObject, Signal
 
 from emerus.assistant.dictation import DictationSession
 from emerus.assistant import dogs, early
+from emerus.assistant.actions import Intent
 from emerus.assistant.engine import Engine, Reply
 from emerus.audio import ownvoice
 from emerus.audio.composing import ComposingMixin
@@ -58,6 +59,7 @@ GREET_AFTER = 3.0  # quiet after "Hey Emerus" before Emerus greets you. Start ta
 SOFT = 0.35  # times your loudest moment
 SOFT_GUESS_AFTER = 0.4
 SOFT_EXTRA = 0.2  # seconds on top of the quiet that's needed otherwise
+SHORTEST, SHORT_STOP = 0.25, 0.15  # seconds of sound that may be a request, and a "stop" while the screen is being recorded
 EARLY_LOOK = 0.4  # seconds of speech after which "pause" or "lock in" may already be recognized
 LOOK_WITHIN = 0.4  # only if recognition is this quick now. With a game open, the look would hold up the real one.
 EARLY_REST = 0.32  # speech after that look which can still be the rest of the same short command
@@ -404,6 +406,7 @@ class VoicePipeline(ComposingMixin, QObject):
         if self.c.tts is not None and self.c.tts.ready and self.wake_ok and self.get("greet_on_wake"):
             threading.Thread(target=self._prepare_greetings, name="emerus-greeting", daemon=True).start()
 
+        self.engine.understanding.get_ready()
         if self.engine.llm is not None:
             self._state(PROCESSING, "Checking local language model…")
             ok, msg = self.engine.llm.check()
@@ -498,8 +501,9 @@ class VoicePipeline(ComposingMixin, QObject):
         if audio is None:
             self._handle_cmds(block=False)  # typed text, a reminder to read out, pause, ...
             return
-        if self._voiced < 0.25:
+        if self._voiced < self._shortest():
             return  # a click or a cough
+        short = self._voiced < SHORTEST
         self._greet_at = None
         self.mic.close()
         self._state(PROCESSING, "Transcribing…")
@@ -513,11 +517,15 @@ class VoicePipeline(ComposingMixin, QObject):
             self._process_text(called or text or self._early.text, spoken=True)
         elif called == "":  # "Hey Emerus" again
             self._called(time.monotonic() - self._quiet_since)
-        elif called or (text and self._for_me(text)):
+        elif called or text and self._for_me(text) and not (short and self.engine.understanding.plan(text) != [Intent("record_stop")]):
             self._asked = False
             self._process_text(called or text, spoken=True)
         # Anything else is talk in the room or a song's lyrics: leave it alone.
         self._idle_state()
+
+    def _shortest(self) -> float:
+        """How much sound may be a request. A quick "stop" is shorter than most, so it counts while the screen is being recorded."""
+        return SHORT_STOP if self.engine.recording() else SHORTEST
 
     def _for_me(self, text: str) -> bool:
         music = self._music_on()  # lyrics get heard too, so then only clear commands count
@@ -977,7 +985,7 @@ class VoicePipeline(ComposingMixin, QObject):
                 quiet_time += FRAME / SAMPLE_RATE
                 soft_time += FRAME / SAMPLE_RATE
             if started and (quiet_time > 0 or soft_time > 0):
-                spoke = seed is not None or self._voiced >= 0.25  # more than a click or a cough
+                spoke = seed is not None or self._voiced >= self._shortest()  # more than a click or a cough
                 if stale and quiet_time >= GUESS_AFTER and soft_time < SOFT_GUESS_AFTER + SOFT_EXTRA:
                     self._guess = needed = None  # it may have missed a soft last word
                 if self._guess is None and spoke and not dictation \
@@ -1049,10 +1057,17 @@ class VoicePipeline(ComposingMixin, QObject):
         self._process_text(text, spoken=True)
 
     def _process_text(self, text: str, spoken: bool, aside: bool = False) -> None:
+        if (self.composing or self.dictating) and not aside and not self.engine.has_pending:
+            from emerus.audio.wakephrase import match_wake
+
+            words = match_wake(text) or text
+            if self.engine.ends_recording(words):
+                self._process_text(words, spoken, aside=True)
+                return
         if self.composing and not aside and not self.engine.has_pending:
             self._compose_text(text, spoken)
             return
-        if self.dictating:
+        if self.dictating and not aside:
             self.heard.emit(text)
             before = self.dictation.last_saved
             reply, expects = self.dictation.handle(text)

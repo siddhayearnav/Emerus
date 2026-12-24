@@ -219,6 +219,13 @@ class Windows(WindowsDesktop):
             return r.left, r.top, r.right, r.bottom
         return self._uia._run(job) or e.rect
 
+    def in_view(self, hwnd: int, e: Element, scrolled: bool = True) -> bool:
+        """Could you see this box? Not if it's a speck, or beside the window. `scrolled`: it should be on screen by now,
+        so above or below the window counts as hidden too. A see-through box can't be told from a real one."""
+        r, (x1, y1, x2, y2) = self.w.RECT(), self.where(e)
+        self.u.GetWindowRect(hwnd, self.c.byref(r))
+        return x2 - x1 >= 8 and y2 - y1 >= 8 and x1 < r.right and x2 > r.left and (not scrolled or y1 < r.bottom and y2 > r.top)
+
     def press(self, hwnd: int, e: Element) -> bool:
         """Press it the way a screen reader would, or with the mouse if it doesn't offer that."""
         U = self._uia

@@ -31,6 +31,8 @@ _blocked_attempts: list[str] = []
 _orig_connect = socket.socket.connect
 _orig_connect_ex = socket.socket.connect_ex
 _orig_getaddrinfo = socket.getaddrinfo
+_orig_sendto = socket.socket.sendto
+_orig_by_name = {f: getattr(socket, f) for f in ("gethostbyname", "gethostbyname_ex")}
 
 LOOPBACK_NAMES = {"localhost", "localhost.localdomain"}
 
@@ -84,6 +86,19 @@ def _guarded_connect_ex(self, address):
     return _orig_connect_ex(self, address)
 
 
+def _guarded_sendto(self, data, *where):  # where: (address) or (flags, address)
+    _check(where[-1] if where else None)
+    return _orig_sendto(self, data, *where)
+
+
+def _guarded_by_name(lookup):
+    def look(host):
+        if not _host_allowed(host or "localhost") and host != socket.gethostname():
+            _check((host, 0))
+        return lookup(host)
+    return look
+
+
 def _guarded_getaddrinfo(host, *args, **kwargs):
     # Block DNS lookups for non-allowed names too, so names don't leak via DNS.
     if host is not None and not _host_allowed(host):
@@ -109,6 +124,9 @@ def install() -> None:
             return
         socket.socket.connect = _guarded_connect  # type: ignore[method-assign]
         socket.socket.connect_ex = _guarded_connect_ex  # type: ignore[method-assign]
+        socket.socket.sendto = _guarded_sendto  # type: ignore[method-assign]
+        for name, lookup in _orig_by_name.items():
+            setattr(socket, name, _guarded_by_name(lookup))
         socket.getaddrinfo = _guarded_getaddrinfo  # type: ignore[assignment]
         _installed = True
     log.info("Network guard active: only loopback connections are allowed.")

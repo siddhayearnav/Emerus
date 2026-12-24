@@ -1,4 +1,4 @@
-"""Optional desktop widgets: small black cards that sit on your desktop.
+"""Optional desktop widgets: small glossy black cards that sit on your desktop.
 
 - Today: one timeline of today's reminders and the deadlines in the next 7 days
   (needs the daily brief feature; deadlines need the deadline tracker).
@@ -6,9 +6,11 @@
 - Deadlines: what's due soon, led by the time left (needs the deadline tracker).
 
 Each one is off until you switch it on in Emerus > Features. They sit below
-other windows, can be dragged anywhere, and remember their position. They only
+other windows, can be dragged anywhere, and remember their position. Near a screen
+edge they line up by themselves: stacked on the left and right, side by side at the
+top and bottom (see dock.py). They only
 show data Emerus already stores; they add nothing new to the database except
-their on/off switch and position.
+their on/off switch, position and screen edge.
 """
 
 from __future__ import annotations
@@ -16,15 +18,18 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Callable
 
-from PySide6.QtCore import QPoint, Qt, QTimer
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRect, Qt, QTimer
+from PySide6.QtGui import QFont, QFontMetrics, QGuiApplication, QTextLayout, QTextOption
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from emerus.assistant.timeparse import describe
 from emerus.storage.db import Database, now_local
 from emerus.storage.settings import Settings
-from emerus.ui.theme import BORDER, CANVAS, SECONDARY, apply_css, TEXT, controls_css, load_fonts
-from emerus.ui.widgets import clear_layout, divider, icon_button, set_property, text
+from emerus.ui import dock
+from emerus.ui.glass import SOFT, GlassFrame, glass_css
+from emerus.ui.glass_icons import Badge, set_glass_icon
+from emerus.ui.theme import apply_css, TEXT, controls_css, load_fonts
+from emerus.ui.widgets import clear_layout, divider, icon_button, set_property, set_tip, text
 
 WIDGETS = {
     # key: (title, setting, feature it needs or None)
@@ -35,11 +40,10 @@ WIDGETS = {
 
 
 def _style(font: str) -> str:
-    return controls_css(font) + f"""
-    QFrame#w {{ background: {CANVAS}; border: 1px solid {BORDER}; border-radius: 18px; }}
+    return controls_css(font) + glass_css() + f"""
     QLabel#date {{ font-size: 30px; font-weight: 600; }}
-    QLabel#when {{ font-size: 14px; color: {SECONDARY}; }}
-    QLabel#left {{ font-size: 20px; font-weight: 600; color: {SECONDARY}; }}
+    QLabel#when {{ font-size: 14px; color: {SOFT}; }}
+    QLabel#left {{ font-size: 20px; font-weight: 600; color: {SOFT}; }}
     QLabel#when[next="true"], QLabel#left[next="true"] {{ color: {TEXT}; font-weight: 600; }}
     """
 
@@ -68,16 +72,40 @@ def left(at: datetime, now: datetime) -> str:
     return f"{max(1, round(hours))}h" if hours < 24 else f"{round(hours / 24)}d"
 
 
+def fit(value: str, width: int, px: int, most: int = 2) -> str:
+    """The text broken into lines that fit, ending in … if there's more. Long links break anywhere."""
+    font = QFont(load_fonts())
+    font.setPixelSize(px)
+    value = " ".join(value.split())
+    layout = QTextLayout(value, font)
+    option = QTextOption()
+    option.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+    layout.setTextOption(option)
+    starts = []
+    layout.beginLayout()
+    while (line := layout.createLine()).isValid():
+        line.setLineWidth(width)
+        starts.append(line.textStart())
+    layout.endLayout()
+    starts = starts[:most]
+    lines = [value[a:b].rstrip() for a, b in zip(starts, starts[1:])]
+    if starts:
+        lines.append(QFontMetrics(font).elidedText(value[starts[-1]:], Qt.ElideRight, width))
+    return "\n".join(lines)
+
+
 class DesktopWidget(QWidget):
     WIDTH = 280
     TODAY_ROWS, LATER_ROWS = 5, 3
 
-    def __init__(self, key: str, settings: Settings, db: Database, on_close: Callable[[str], None]):
+    def __init__(self, key: str, settings: Settings, db: Database, on_close: Callable[[str], None],
+                 on_drop: Callable[[str], None] = lambda _key: None):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnBottomHint)
         self.key = key
         self.s = settings
         self.db = db
         self.on_close = on_close
+        self.on_drop = on_drop
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setWindowTitle(f"Emerus {WIDGETS[key][0]}")
@@ -85,18 +113,20 @@ class DesktopWidget(QWidget):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        self.frame = QFrame()
-        self.frame.setObjectName("w")
+        self.frame = GlassFrame(18)
         self.frame.setFixedWidth(self.WIDTH)
         outer.addWidget(self.frame)
         v = QVBoxLayout(self.frame)
         v.setContentsMargins(16, 8, 16, 14)
         v.setSpacing(4)
         top = QHBoxLayout()
+        top.setSpacing(8)
+        top.addWidget(Badge(key, 22))
         self.title = text(WIDGETS[key][0], "captionstrong")
         top.addWidget(self.title, 1)
         close = icon_button("close", "Hide this widget (turn it back on in Emerus > Features)",
                             lambda: self.on_close(self.key))
+        set_glass_icon(close, "close", 14)
         close.setFocusPolicy(Qt.NoFocus)
         keep = close.sizePolicy()
         keep.setRetainSizeWhenHidden(True)  # so nothing jumps when it appears
@@ -110,6 +140,11 @@ class DesktopWidget(QWidget):
         self.body.setSpacing(8)
         v.addLayout(self.body)
         self._drag = None
+        self._moved = False
+        self.spot = QPoint()  # where it belongs, also while it's still gliding there
+        self._glide = QPropertyAnimation(self, b"pos", self)
+        self._glide.setDuration(180)
+        self._glide.setEasingCurve(QEasingCurve.OutCubic)
 
     # The X shows only while the mouse is over the widget.
     def enterEvent(self, e):  # noqa: N802
@@ -122,9 +157,12 @@ class DesktopWidget(QWidget):
 
     # ------------------------------------------------------------ content
     def _line(self, value: str, kind: str, width: int) -> QLabel:
-        lbl = text(value, kind, wrap=True)
+        shown = fit(value, width, 12 if kind == "caption" else 14)
+        lbl = text(shown, kind)
         lbl.setTextFormat(Qt.PlainText)
         lbl.setFixedWidth(width)
+        if shown.endswith("…"):
+            set_tip(lbl, value)
         return lbl
 
     def _row(self, lead: str, title: str, sub: str = "", first: bool = False, big: bool = False) -> None:
@@ -198,38 +236,55 @@ class DesktopWidget(QWidget):
         self.adjustSize()
 
     # ------------------------------------------------------------ placement
-    def place(self, index: int) -> None:
-        pos = (self.s.get("widget_positions") or {}).get(self.key)
-        screen = QGuiApplication.primaryScreen().availableGeometry()
-        if pos and screen.adjusted(-50, -50, 50, 50).contains(QPoint(*pos)):
-            self.move(QPoint(*pos))
+    @property
+    def dragging(self) -> bool:
+        return self._drag is not None
+
+    def go(self, to: QPoint) -> None:
+        """Move there, gliding if it's on screen. Not while it's in your hand."""
+        if self.dragging or (to == self.spot and (self.pos() == to or self._glide.state() == self._glide.State.Running)):
+            return
+        self.spot = to
+        self._glide.stop()
+        if self.isVisible():
+            self._glide.setStartValue(self.pos())
+            self._glide.setEndValue(to)
+            self._glide.start()
         else:
-            self.move(QPoint(screen.right() - self.WIDTH - 40, screen.top() + 40 + index * 220))
+            self.move(to)
 
     def mousePressEvent(self, e):  # noqa: N802
         if e.button() == Qt.LeftButton:
-            self._drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            self._glide.stop()
+            self._drag = e.globalPosition().toPoint() - self.pos()
+            self._moved = False
 
     def mouseMoveEvent(self, e):  # noqa: N802
         if self._drag is not None and e.buttons() & Qt.LeftButton:
             self.move(e.globalPosition().toPoint() - self._drag)
+            self._moved = True
 
     def mouseReleaseEvent(self, e):  # noqa: N802
-        if self._drag is not None:
-            positions = dict(self.s.get("widget_positions") or {})
-            positions[self.key] = [self.x(), self.y()]
-            self.s.set("widget_positions", positions)
+        if self._drag is None or e.button() != Qt.LeftButton:
+            return
         self._drag = None
+        if self._moved:
+            self.spot = self.pos()
+            self.on_drop(self.key)
+        else:
+            self.go(self.spot)  # a click may have stopped it halfway
 
 
 class WidgetManager:
-    """Shows or hides each desktop widget according to Settings."""
+    """Shows or hides each desktop widget according to Settings, and keeps them lined up."""
 
     def __init__(self, settings: Settings, db: Database, on_change: Callable[[], None] = lambda: None):
         self.s = settings
         self.db = db
         self.on_change = on_change
         self.widgets: dict[str, DesktopWidget] = {}
+        self.avoid: Callable[[], QRect | None] = lambda: None  # the music island's place
+        self._screens = dock.Screens(self.arrange)
         self.timer = QTimer()
         self.timer.timeout.connect(self.refresh)
         self.timer.start(30_000)
@@ -247,24 +302,71 @@ class WidgetManager:
         return list(self.widgets.values())
 
     def sync(self) -> None:
-        for i, (key, (_t, setting, _need)) in enumerate(WIDGETS.items()):
+        coming = []
+        for key, (_t, setting, _need) in WIDGETS.items():
             want = bool(self.s.get(setting)) and self.allowed(key)
             w = self.widgets.get(key)
             if want:
                 if w is None:
-                    w = DesktopWidget(key, self.s, self.db, self._close)
+                    w = DesktopWidget(key, self.s, self.db, self._close, self._dropped)
                     self.widgets[key] = w
                 w.refresh()
-                if not w.isVisible():
-                    w.place(i)
-                    w.show()
+                coming.append(w)
             elif w is not None:
                 w.hide()
+        self.arrange(coming)
+        for w in coming:
+            w.show()
 
     def refresh(self) -> None:
+        shown = [w for w in self.widgets.values() if w.isVisible()]
+        for w in shown:
+            w.refresh()
+        self.arrange(shown)  # a longer list may have made one taller
+
+    # ------------------------------------------------------------ placement
+    def _place_of(self, w: DesktopWidget) -> tuple[QPoint | None, str]:
+        """Where it was dropped, and at which edge. Until you move it, it's on the right."""
+        pos = (self.s.get("widget_positions") or {}).get(w.key)
+        if not pos:
+            return None, dock.RIGHT
+        at = QPoint(*pos)
+        edge = (self.s.get("widget_edges") or {}).get(w.key)
+        if edge is None:  # saved before widgets had edges
+            r = QRect(at, w.size())
+            edge = dock.nearest_edge(r, dock.screen_for(r).availableGeometry())
+        return at, edge
+
+    def arrange(self, shown: list[DesktopWidget] | None = None) -> None:
+        if shown is None:
+            shown = [w for w in self.widgets.values() if w.isVisible()]
+        by_screen: dict = {}
+        for w in shown:
+            at, edge = self._place_of(w)
+            screen = dock.screen_for(QRect(at, w.size())) if at is not None else QGuiApplication.primaryScreen()
+            by_screen.setdefault(screen, []).append(dock.Item(w.key, w.size(), edge, at))
+        island = self.avoid()
+        for screen, items in by_screen.items():
+            for key, r in dock.arrange(items, screen.availableGeometry(), [island] if island else []).items():
+                self.widgets[key].go(r.topLeft())
+
+    def _dropped(self, key: str) -> None:
+        """Remember where everything on that screen is now, so the others keep their order around it."""
+        moved = self.widgets[key]
+        screen = dock.screen_for(QRect(moved.spot, moved.size()))
+        positions, edges = dict(self.s.get("widget_positions") or {}), dict(self.s.get("widget_edges") or {})
         for w in self.widgets.values():
-            if w.isVisible():
-                w.refresh()
+            r = QRect(w.spot, w.size())
+            if w is moved:
+                edges[w.key] = dock.nearest_edge(r, screen.availableGeometry())
+            elif w.isVisible() and dock.screen_for(r) == screen:
+                edges[w.key] = self._place_of(w)[1]
+            else:
+                continue
+            positions[w.key] = [w.spot.x(), w.spot.y()]
+        self.s.set("widget_positions", positions)
+        self.s.set("widget_edges", edges)
+        self.arrange()
 
     def hide_all(self) -> None:
         for w in self.widgets.values():

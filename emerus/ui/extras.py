@@ -324,6 +324,7 @@ class ExtrasMixin:
         self.handoff_status = text("Off", "chip")
         col.addWidget(self.handoff_status, 0, Qt.AlignLeft)
         self.handoff_url = text("", "body", wrap=True)
+        self.handoff_url.setTextFormat(Qt.RichText)
         self.handoff_url.setTextInteractionFlags(Qt.TextSelectableByMouse)
         col.addWidget(self.handoff_url)
         col.addWidget(text("The first time, Windows may ask whether Emerus can use private networks. "

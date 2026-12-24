@@ -37,6 +37,7 @@ class Asked:
     bcc: list[str] = field(default_factory=list)
     subject: Optional[str] = None
     body: str = ""
+    files: list[str] = field(default_factory=list)  # "" is "with an attachment", without saying which
 
 
 def people(said: str) -> list[str]:
@@ -92,12 +93,79 @@ def _fields(rest: str, first: str = "") -> Asked:
     return got
 
 
+# ------------------------------------------------------------- files
+_FILE = (r"(?:files?|documents?|docs?|docx|pdfs?|notes?|reports?|photos?|pictures?|pics?|images?|screen ?shots?|slides?|slideshow|presentation|powerpoint|ppt|deck|"
+         r"spread ?sheets?|excel|csv|essay|assignment|homework|resume|r\u00e9sum\u00e9|cv|worksheet|certificate|zip|recording|syllabus|invoice|receipt|form)")
+_ATT = r"(?:attachments?|attached files?)"
+_ADDS = r"(?:add|include|put|throw|stick|chuck|drop|insert|upload|slap|pop|toss|send)"
+_NEXT = (r"(?=[\s,.;]*(?:\b(?:and |with |then |also )*(?:(?:the |a )?subject\b|saying\b|say\b|(?:the )?(?:body|message|text) (?:is|says|should)\b|(?:b ?)?cc\b|that says\b"
+         r"|tell (?:him|her|them)\b|attach\b|to \S+(?: \S+)* (?:at|@) )|$))")
+_BLANK_FILE = re.compile(rf"^(?:(?:an?|the|some|my|this|that|one|another)\s+)?(?:{_ATT}|files?|something|documents?|it|this|that)?$", re.I)
+_WITH_FILE = [re.compile(p, re.I) for p in (
+    rf"[\s,.;]*\b(?:and |then |also |please |with )*attach(?:ing)?\s+(?P<x>.+?){_NEXT}",
+    rf"[\s,.;]*\b(?:and |then |also )*{_ADDS}(?: in| on)?\s+(?P<x>(?:(?!\b(?:subject|saying)\b).)+?)\s+(?:as|in|to) (?:an? |the )?{_ATT}{_NEXT}",
+    rf"[\s,.;]*\b(?:and )?with\s+(?P<x>(?:(?!\b(?:subject|saying|with|cc)\b).)+?)\s+(?:attached|as (?:an? |the )?{_ATT}|in the {_ATT}){_NEXT}",
+    rf"[\s,.;]*\b(?:and )?with\s+(?:the |an? |my )?(?:{_ATT}|files?|document)(?:\s+(?:called|named)?\s*(?P<x>.+?))?{_NEXT}",
+    rf"[\s,.;]*\b(?:and )?with\s+(?P<x>(?:my|the|that|this|our)\s+(?:(?!\b(?:subject|saying|with|cc)\b)[\w.'-]+\s+){{0,5}}?{_FILE}){_NEXT}",
+)]
+_ITS_FILE = re.compile(rf"\s+(?P<x>(?:my|the|that|this|our)\s+(?:latest\s+|last\s+)?(?:(?!(?:subject|cc|with|about|saying)\b)[\w.'-]+\s+){{0,5}}?{_FILE}(?:\s+(?:pdf|file|doc|document|\d+))?){_NEXT}", re.I)
+_SEND_FILE = re.compile(rf"^(?:send|forward|share|shoot|fire off|(?P<k>{_KIND}))(?: over)?\s+(?P<x>(?:my|the|that|this|our)\s+.+?)\s+(?:over )?to\s+(?P<who>.+?)(?P<by>\s+(?:by|via|over|through|on|in|using|as)\s+(?:an? |my )?{_KIND})?(?P<rest>[\s,.]+(?:(?:and |with )*(?:the |a )?subject|saying|and say|about|cc)\b.*)?[.!]*$", re.I | re.S)
+
+
+def file_name(words: str) -> str:
+    """"the file called lab report." -> "lab report", and "" for "a file"."""
+    w = re.sub(rf"^(?:(?:the|an?|my|this|that)\s+)?(?:files?|documents?|{_ATT})\s+(?:(?:called|named|titled)\s+)?(?=\S)", "", words.strip(_END + "!?\"\u201c\u201d"), flags=re.I)
+    w = re.sub(r"\s+(?:to|in|on|with) (?:it|this|that|there|(?:the|this|my) (?:e-?mail|mail|message))$|\s+(?:please|as well|too|also)$", "", w, flags=re.I)
+    return "" if _BLANK_FILE.match(w) else w
+
+
+def _files(words: str) -> list[str]:
+    """"my lab report and the physics notes" -> both. A name can hold "and", so only before "my", "the" and "a"."""
+    return [file_name(w) for w in re.split(r"\s*,?\s+and\s+(?:also\s+)?(?=(?:my|the|a|an)\s)|\s*,\s*(?=(?:my|the)\s)", words, flags=re.I)]
+
+
+def _take_files(t: str) -> tuple[str, list[str]]:
+    """The request without its files, and the files. Words after "saying" belong to the email."""
+    cut = re.search(r"\b(?:saying|(?:body|message|text) (?:is|says|should)|that says|and say|tell(?:ing)? (?:him|her|them))\b", t, re.I)
+    head, tail = (t[:cut.start()], t[cut.start():]) if cut else (t, "")
+    files: list[str] = []
+    for rx in _WITH_FILE:
+        while m := rx.search(head):
+            if re.search(r"\bsubject(?: line)?(?: is| as|:)?\s*$", head[:m.start()] + head[m.start():m.start("x") if m["x"] else m.end()].split("attach")[0], re.I):
+                break  # "the subject is attach your photos"
+            if m["x"] and address.heard(m["x"]):
+                break
+            files += _files(m["x"] or "")
+            head = head[:m.start()] + " " + head[m.end():]
+    return (head.strip() + (" " + tail if tail else "")).strip(), files
+
+
 def mail(text: str) -> Optional[Asked]:
     """The email this asks for, or None if it asks for something else."""
     t = text.strip()
     first = " ".join(t.split()[:4])
     if (again := t.find(". " + first)) > 0:  # the speech model sometimes writes a short sentence several times
         t = t[:again]
+    if (m := _SEND_FILE.match(t)) and (m["k"] or m["by"] or address.heard(people(m["who"])[0] if people(m["who"]) else "")):
+        got = _fields(m["rest"] or "")
+        got.to = people(m["who"]) + got.to
+        got.files = _files(m["x"])
+        return got
+    short, files = _take_files(t)
+    got = _mail(short)
+    if got is None:
+        return _mail(t)
+    if not files and re.match(rf"(?:{_KIND}|send|shoot)\b", t, re.I) and (m := _ITS_FILE.search(re.split(r"\b(?:subject|saying|about)\b", t, maxsplit=1, flags=re.I)[0])):
+        less = _mail(t[:m.start()] + t[m.end():])  # "email Maya my lab report"
+        if less is not None and less.to and not re.search(r"\b(?:for|about|of|on|with|in|is|are|that|and|thanks?)$", less.to[-1], re.I):
+            got, files = less, _files(m["x"])
+    got.files = files
+    return got
+
+
+def _mail(text: str) -> Optional[Asked]:
+    """The email this asks for, or None if it asks for something else."""
+    t = text.strip()
     if m := _MAIL_WHO.match(t):
         got = _fields(m["rest"])
         got.to = people(m["who"]) + got.to
@@ -138,6 +206,49 @@ _NOT_WHO = re.compile(r"^(?:me\b.*|you|us|it|this|that|him|her|them|someone|anyo
 _BODY_STARTS = re.compile(r"[\s,]+(?=(?:i|i'm|i'll|i've|i'd|we|we're|we'll|can you|could you|are you|do you|did you|where|what's|when|how|please|don't|hey|hi|hello|yes|no|ok|okay|thanks|sorry)\b)", re.I)
 
 
+_GROUP = r"(?:group ?chat|group|g\.?\s?c\.?|chat|convo|conversation)"
+
+
+def who_name(who: str) -> str:
+    """"the group called physics squad" -> "physics squad", "the physics squad gc" -> "physics squad group"."""
+    who = re.sub(rf"[-,]\s*(?={_GROUP}$)", " ", who, flags=re.I)  # "GSQA 2-group"
+    w = re.sub(rf"^(?:(?:the|my|our)\s+)?(?:whats ?app\s+)?(?:{_GROUP}|contact)\s+(?:(?:called|named|with|for)\s+)?(?=\S)", "", who, flags=re.I)
+    if (short := re.sub(rf"\s+{_GROUP}$", "", w, flags=re.I)) != w and short:
+        return re.sub(r"^(?:the|my|our)\s+", "", short, flags=re.I) + " group"
+    return w
+
+
+_WA = r"(?:whats ?app)"
+_GO = r"(?:open(?: up)?|go (?:in)?to|get (?:in)?to|pull up|bring up|show(?: me)?|take me (?:in)?to|switch to|(?:let me )?see|let me (?:see|check)|check(?: out)?|jump (?:in)?to|hop (?:in)?to|hop on|launch|load(?: up)?|find|enter)"
+_CHATS = [re.compile(p, re.I) for p in (
+    rf"^{_GO}\s+(?P<who>.+?)\s+(?:on|in|from|over|inside)\s+(?:my\s+)?(?P<app>{_WA})$",
+    rf"^(?:{_GO}|get on)\s+(?:the\s+|my\s+)?(?P<app>{_WA})(?:[\s,.]+(?:and then|and|then|to))*[\s,.]+{_GO}\s+(?P<who>.+)$",
+    rf"^(?:{_GO}|get on)\s+(?:the\s+|my\s+)?(?P<app>{_WA})(?:[\s,.]+(?:and then|and|then|to))+[\s,.]+(?P<who>.+\s+{_GROUP}|(?:the\s+)?group\s+.+)$",
+    rf"^{_GO}\s+(?:the\s+|my\s+)?(?P<app>{_WA})\s+(?P<g>{_GROUP}\s+(?:(?:called|named|with|of)\s+)?.+|.+\s+{_GROUP})$",
+    # Without "WhatsApp" it has to say that it's a chat.
+    rf"^{_GO}\s+(?P<who>(?:the|my|our)\s+.+\s+(?:group ?chat|group|g\.?\s?c\.?)|.+\s+(?:group ?chat|gc)|(?:the|my)\s+(?:group ?chat|group|gc)\s+(?:called\s+|named\s+)?.+|(?:the|my)\s+(?:chat|convo|conversation)\s+with\s+.+)$",
+)]
+_NOT_CHAT = re.compile(r"\b(?:folders?|files?|apps?|pages?|settings|documents?|project|website|tabs?|window|music|playlist|song|video|web|policy|status(?:es)?|calls?)$", re.I)
+
+
+def open_chat(text: str, installed: Callable[[str], bool]) -> Optional[str]:
+    """Whose chat, for "open the physics squad group on WhatsApp". Only opens it: nothing is written."""
+    t = re.sub(r"[\s,]+(?:please|now|for me|real quick|rn)$", "", text.strip().rstrip(".!?"), flags=re.I)
+    t = re.sub(r"^(?:yo|you'?ll|you|and|so|ok|okay)[\s,]+(?=\w)", "", t, flags=re.I)  # "yo open" is often written as "you'll open"
+    t = re.sub(rf"(\b(?:chat|convo|group)\b.*?)\s+(?:and|an|own)\s+({_WA})$", r"\1 on \2", t, flags=re.I)
+    for rx in _CHATS:
+        if (m := rx.match(t)) is None:
+            continue
+        g = m.groupdict()
+        said = (g.get("who") or g.get("g") or "").strip(" ,.\"“”")
+        said = re.sub(r"^(?:my|the)\s+(?:chat|convo|conversation)\s+with\s+|'s\s+(?:chat|convo|dms?|conversation)$", "", said, flags=re.I)
+        who = who_name(said)
+        if not who or len(who.split()) > 7 or len(who) > 60 or _NOT_CHAT.search(who) or _NOT_WHO.match(who) or installed(said) or installed(who) or sites.is_browser(who) or sites.key(who):
+            return None
+        return who
+    return None
+
+
 def app_key(name: str) -> str:
     n = re.sub(r"[^a-z]", "", name.lower())
     n = {"insta": "instagram", "snap": "snapchat", "whatsap": "whatsapp", "x": "twitter"}.get(n, n)
@@ -158,7 +269,7 @@ def message(text: str, within: str = "") -> Optional[tuple[str, str, str]]:
         app = app_key(g.get("app") or g.get("app2") or "") or within or ("whatsapp" if verb.startswith("what") else "")
         if not app and verb not in ("message", "text", "msg", "dm", "") or verb in ("write", "write to") and not app:
             return None
-        who = re.sub(r"^(?:to|my friend|the (?:group|chat|contact))\s+", "", m["who"].strip(" ,.!?\"“”"), flags=re.I)
+        who = who_name(re.sub(r"^(?:to|my friend)\s+", "", m["who"].strip(" ,.!?\"“”"), flags=re.I))
         body = (g.get("body") or "").strip()
         if not body and (cut := _BODY_STARTS.search(who)):  # "text Sam I'm outside"
             who, body = who[:cut.start()].strip(" ,"), who[cut.start():].strip(" ,")
@@ -258,6 +369,27 @@ def search(text: str) -> Optional[tuple[str, str]]:
     return (site, m["q"].strip()) if site in sites.SEARCH and not (site == "gmail" and not re.match("search", t, re.I)) else None
 
 
+def choice(said: str, options: list[str]) -> Optional[int]:
+    """Which of these you mean: its place in the list, -1 for none of them, or None if that wasn't an answer."""
+    key = lambda s: re.sub(r"[^\w ]+", "", s.lower()).strip()  # noqa: E731
+    t = said.lower().strip(" .!?")
+    if exact := [i for i, o in enumerate(options) if key(o) == key(t)]:
+        return exact[0]
+    if len(options) == 1 and YES.match(said):
+        return 0
+    if NO.match(said) or re.match(r"(?:none|neither|no\b|cancel|never ?mind|forget it)", t):
+        return -1
+    words = re.findall(r"\w+", t)
+    ordinals, cardinals = ["first", "second", "third", "fourth", "fifth"], ["one", "two", "three", "four", "five"]
+    picked = [ordinals.index(w) for w in words if w in ordinals] or [int(w) - 1 if w.isdigit() else cardinals.index(w) for w in words if w in cardinals or w.isdigit()]
+    if words[-1:] == ["one"] and len(words) > 1 and words[-2] in ordinals or words[-2:-1] == ["last"]:
+        picked = [len(options) - 1] if "last" in words else picked[:1]
+    fine = {*ordinals, *cardinals, "the", "number", "chat", "option", "please", "last", "open", "file", *filter(str.isdigit, words)}
+    if len(words) <= 4 and len(picked) == 1 and picked[0] in range(len(options)) and not set(words) - fine:
+        return picked[0]
+    return None
+
+
 # ------------------------------------------------------------- while you dictate
 _LEAD = r"(?:(?:ok(?:ay)?|and|now|alright|all right|please|yeah|yes)[\s,.]+)*"
 _TAIL = r"(?:[\s,.]+(?:please|now|thanks|emerus))*[\s.!]*"
@@ -286,9 +418,38 @@ _MORE = re.compile(r"^(?:no[\s,.]+)?(?:also\s+)?(?:add|write|say|include|put)(?:
 _GO_ON = re.compile(rf"^{_LEAD}(?:keep going|i'?m not done|not done(?: yet)?|there'?s more|more|continue|let me (?:add|finish).*){_TAIL}$", re.I)
 
 
+_POLITE = r"^(?:(?:no|ok|okay|also|and|actually|wait|oh|please|yo|you'?ll|you|can you|could you|now|then|alright)[\s,.]+)*"
+_ATTACH = re.compile(rf"{_POLITE}(?:(?P<v>at+ach|a touch|attack|at touch)|{_ADDS}(?: in| on)?(?=.+\s(?:as|in|to|with)\s+(?:an?\s+|the\s+)?{_ATT}[\s.!]*$))\s+(?P<x>.+?)(?:\s+(?:as|in|to|with)\s+(?:an?\s+|the\s+)?{_ATT})?[\s.!?]*$", re.I)
+_IS_ATT = re.compile(rf"^(?:and|at|had|ad)\s+(?P<x>(?:my|the)\s+.+?)\s+(?:is|as)\s+an?\s+{_ATT}[\s.!]*$", re.I)  # "add my resume as an attachment", misheard
+_ADD_FILE = re.compile(rf"{_POLITE}{_ADDS}(?: in| on)?\s+(?P<x>an? (?:file|attachment|document|photo|picture)|(?:the|my) (?:file|document) .+|(?:my|the|that|this)\s+(?:latest\s+|last\s+)?(?:[\w.'-]+\s+){{0,5}}?{_FILE}(?:\s+(?:pdf|file|doc|\d+))?)(?:\s+(?:to|in|on) (?:it|there|this|the (?:e-?mail|mail)))?[\s.!?]*$", re.I)
+_NO_FILE = re.compile(rf"{_POLITE}(?:(?:remove|delete|take (?:off|out|away)|drop|lose|get rid of|clear|ditch|scrap)\s+(?:the\s+|all\s+(?:the\s+)?|that\s+|my\s+)?(?:{_ATT}|files?)(?:\s+(?P<x>.+?))?|(?:don'?t|do not) attach (?P<x2>.+?)|no attachments?|un-?attach (?P<x3>.+?))[\s.!]*$", re.I)
+_IN_TEXT = re.compile(r"\s(?:to|on|onto) (?:the|your|a|an|each|every|both) (?!e-?mail\b|mail\b|message\b)", re.I)  # "attach the photo to the form" is a sentence
+
+
+def attach(text: str, writing: bool = False) -> Optional["Edit"]:
+    """The file you want added or taken off. `writing`: you're dictating, so only clear requests count.
+    `other` is "maybe" if the words may just as well belong in the text."""
+    t = text.strip()
+    if len(t.split()) > 14:
+        return None
+    if m := _NO_FILE.match(t):
+        x = m["x"] or m["x2"] or m["x3"] or ""
+        return Edit("drop_file", "" if re.fullmatch(r"(?:it|that|this|them|anything|the file|any(?: files?)?)", x, re.I) else file_name(x))
+    if m := _ATTACH.match(t):
+        x, misheard = m["x"], bool(m["v"]) and not m["v"].lower().endswith("ach")
+        if misheard and not re.match(r"(?:my|the|a|that)\s", x, re.I) or _IN_TEXT.search(x):
+            return None
+        return Edit("attach", x, "maybe" if misheard else "")
+    if m := _IS_ATT.match(t):
+        return Edit("attach", m["x"], "maybe")
+    if (m := _ADD_FILE.match(t)) and not (writing and not re.search(r"\bfile\b", m["x"], re.I)):
+        return Edit("attach", m["x"], "maybe")
+    return None
+
+
 @dataclass
 class Edit:
-    what: str  # to, cc, bcc, subject, body, add_to, add_cc, add_bcc, drop, drop_who, swap, undo, clear, more, go_on
+    what: str  # to, cc, bcc, subject, body, add_to, add_cc, add_bcc, drop, drop_who, swap, undo, clear, more, go_on, attach, drop_file
     value: str = ""
     other: str = ""
 

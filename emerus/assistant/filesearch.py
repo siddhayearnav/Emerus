@@ -335,6 +335,13 @@ class SearchIndex:
     def exists(self) -> bool:
         return os.path.exists(self.path)
 
+    def paths(self) -> list[str]:
+        """Every file in the index, for matching by name."""
+        if not self.exists() and self._conn is None:
+            return []
+        with self._lock:
+            return [r[0] for r in self._db().execute("SELECT path FROM files").fetchall()]
+
     def search(self, q: Query, folders: Iterable[str], limit: int = 5) -> list[Hit]:
         roots = approved_roots(folders)
         if not self.exists() and self._conn is None:

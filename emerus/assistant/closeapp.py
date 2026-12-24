@@ -212,5 +212,5 @@ class AppCloser:
         while any(self._s.is_open(w.hwnd) for w in ws):
             if self._clock() >= end:
                 return Result(STILL_OPEN, ws[0].app)
-            self._sleep(0.2)
+            self._sleep(0.05)
         return Result(CLOSED, ws[0].app)

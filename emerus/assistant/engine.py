@@ -11,6 +11,7 @@ written to disk except what you asked for.
 
 from __future__ import annotations
 
+import difflib
 import logging
 import re
 from dataclasses import dataclass, field
@@ -22,7 +23,8 @@ from dataclasses import replace as dc_replace
 from emerus import screen_sound
 from emerus.assistant import rules
 from emerus.assistant import apps as applist
-from emerus.assistant import capture, closeapp, dictation, dogs, features, filesearch, myphrases, people, pomodoro, recurrence, routines, slang, tidy, wordings
+from emerus.assistant.artists import key, sound
+from emerus.assistant import capture, closeapp, dictation, dogs, features, filesearch, mend, myphrases, people, pomodoro, recurrence, routines, slang, tidy, wordings
 from emerus.assistant.actions import Intent, ValidationError, validate
 from emerus.assistant.llm import LLMUnavailable, OllamaClient
 from emerus.assistant.understand import ACT_AT, ASK_AT, QUESTIONS, Understanding, intent_for
@@ -95,7 +97,10 @@ _LEARNABLE = {"lockin_on", "lockin_off", "dnd_on", "dnd_off", "pomodoro_start", 
               "list_reminders", "list_deadlines", "calendar_list", "daily_brief", "get_time", "screenshot", "start_dictation", "pause_listening", "snooze"}
 MAX_LEARNED = 40
 MISSED_TTL = timedelta(minutes=1)
-_UNFINISHED = re.compile(r"(?:^|\s)(?:and|then|also|to|the|a|an|for|at|by|of|with|from|my|some|play|open|close|launch|"
+# What "no, I meant ..." may change right after you asked for it. Nothing here sends, deletes or closes anything.
+_CHANGEABLE = {"open_app", "music_play", "site_search", "find_files", "lockin_on", "dnd_on", "volume_set", "create_reminder", "add_deadline", "calendar_list"}
+AFTER_ALL_TTL = timedelta(seconds=30)
+_UNFINISHED = re.compile(r"(?:^|\s)(?:and|then|also|to|the|a|an|for|at|by|of|with|from|my|some|no wait|i mean|i meant|or rather|play|open|close|launch|"
                          r"called|that|about|or|but|is|put|set|remind me|search|find|me an?|hey|um+|uh+)$")
 
 
@@ -137,6 +142,7 @@ class Engine(ControlMixin, ComposeMixin):
         self._last: Optional[tuple[str, int, datetime]] = None  # (kind, id, expires)
         self._files_at: Optional[datetime] = None  # when files were last moved, so "undo that" means those
         self._in_routine = False
+        self._before: Optional[tuple[str, datetime]] = None  # your last request, in memory only, in case you say "no, I meant ..."
         self._missed: Optional[tuple[str, datetime]] = None  # words that meant nothing just now, in memory only, in case you correct them
         self.understanding = understanding or Understanding()
         self.understanding.locked_in = lambda: features.lockin_active(self.setting, self.clock())
@@ -172,10 +178,14 @@ class Engine(ControlMixin, ComposeMixin):
             return Reply("Okay, I forgot the words I learned from you.")
         right = self._correction(said)
         missed, self._missed = self._missed, None
+        before, self._before = self._before, None
         if right:
             self.cancel_pending()
             reply = self._new_request(right, now)
             return self._learn(missed[0], right, reply) if missed and missed[1] >= now else reply
+        if self._pending is None and (changed := self._after_all(text, before)) is not None:
+            self._before = (changed[1], now + AFTER_ALL_TTL)
+            return self._dispatch(validate(changed[0]), now)
         if self._pending:
             queued, self._queue = self._queue, []
             reply = self._continue(text, now)
@@ -185,7 +195,26 @@ class Engine(ControlMixin, ComposeMixin):
                 return self._run_steps(queued, now, first=reply)
             return reply
         self._queue = []
+        self._before = (text, now + AFTER_ALL_TTL)
         return self._new_request(text, now)
+
+    def _after_all(self, text: str, before: Optional[tuple[str, datetime]]) -> Optional[tuple[Intent, str]]:
+        """"No, I meant Spotify" right after "open Chrome": (what to do now, the whole request as you meant it)."""
+        if before is None or before[1] < self.clock():
+            return None
+        old = self.understanding.plan(before[0])
+        if len(old) != 1 or old[0].action not in _CHANGEABLE:
+            return None
+        whole = mend.after_all(rules.normalize(before[0]), rules.normalize(text), self.understanding.plan)
+        new = self.understanding.plan(whole) if whole else []
+        if len(new) != 1 or new[0].action != old[0].action or new[0].args == old[0].args:
+            return None
+        if new[0].action not in ("create_reminder", "add_deadline"):
+            return new[0], whole
+        same = {k: v for k, v in new[0].args.items() if k != "when_text"} == {k: v for k, v in old[0].args.items() if k != "when_text"}
+        if not same or "repeat_text" in new[0].args or self._last_item(self.clock()) is None:
+            return None  # only the time of the one just made can be changed
+        return Intent("followup_move", {"when_text": new[0].args.get("when_text", "")}), whole
 
     # ------------------------------------------------- learning what it mishears
     def _correction(self, text: str) -> str:
@@ -304,6 +333,8 @@ class Engine(ControlMixin, ComposeMixin):
             return True
         if self.understanding.own_command(text) or routines.find(text, self._routines()):
             return True
+        if self._after_all(text, self._before) is not None:
+            return True
         steps = self.understanding.plan(text)
         if any(x.action.startswith("screen_") and x.action != "screen_switch" for x in steps):
             theirs = not asked and any(x.action == "screen_fill" or "mine" in x.args for x in steps) and slang.to_someone_else(rules.normalize(text))
@@ -321,7 +352,7 @@ class Engine(ControlMixin, ComposeMixin):
                     or only.action in ("open_app", "close_app") and self.understanding.is_app(only.args.get("name", ""))
                     or only.action == "find_files" and wordings.names_a_file(query)
                     or only.action in ("compose_mail", "compose_resume", "open_site", "site_search")
-                    or only.action == "compose_message" and re.search(r"\bwhats ?app|instagram|telegram|discord|snapchat", text, re.I))
+                    or only.action in ("compose_message", "open_chat") and re.search(r"\bwhats ?app|instagram|telegram|discord|snapchat", text, re.I))
             if not sure:
                 return False  # "I finished the essay" is probably said to someone else
         if self.understanding.better_than_open(steps, text, self.app_names()):
@@ -332,6 +363,8 @@ class Engine(ControlMixin, ComposeMixin):
         if len(steps) == 1 and steps[0].action == "close_app":  # not "get out of here"
             name = steps[0].args.get("name", "")
             return self.understanding.is_app(name) or self.closer is not None and self.closer.supported and self.closer.is_open(name)
+        if len(steps) == 1 and steps[0].action == "move_item" and not steps[0].args.get("sure"):  # "move the table to five"
+            return bool(self._items_called(steps[0].args.get("target", ""), "", self.clock()))
         if len(steps) == 1 and steps[0].action == "followup_move" and "shift_minutes" not in steps[0].args \
                 and not re.search(rf"\d|{WHEN_RE.pattern}|\b(?:later|earlier|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b",
                                   steps[0].args.get("when_text", ""), re.I):
@@ -344,6 +377,13 @@ class Engine(ControlMixin, ComposeMixin):
             return not strict
         label, sure = self.understanding.guess(text)
         return bool(label) and sure >= (0.75 if strict else 0.7)
+
+    def ends_recording(self, text: str) -> bool:
+        """"Stop the recording" while the screen is being recorded. That's clear enough without "Hey Emerus",
+        and in the dictation pad. Just "stop" isn't."""
+        if not self.recording() or not re.search(r"\brec(?:ord\w*)?\b", text, re.I):
+            return False
+        return [x.action for x in self.understanding.plan(self.understanding.fix_transcript(text, self.app_names()))] == ["record_stop"]
 
     def nearly_request(self, text: str) -> bool:
         """Not a clear request, but probably a misheard one, so worth a "Did you mean ...?" while the popup shows."""
@@ -367,7 +407,7 @@ class Engine(ControlMixin, ComposeMixin):
         if self.understanding.own_command(text) or routines.find(text, self._routines()):
             return True
         steps = self.understanding.plan(text)
-        if any(s.action == "screen_type" and "mine" not in s.args for s in steps):
+        if any(s.action == "make_routine" or s.action == "screen_type" and "mine" not in s.args for s in steps):
             return None  # there may be more words to type
         if any(s.action in COMPOSE for s in steps):
             mail = next((compose_talk.mail(s.args.get("said", "")) for s in steps if s.action == "compose_mail"), None)
@@ -902,6 +942,16 @@ class Engine(ControlMixin, ComposeMixin):
         return Reply(f"Locked in{until}. I'll hold reminders and alerts.{tail} Say unlock when you're done.",
                      speak=f"Locked in{until}.", after="lockin")
 
+    def _do_mode_status(self, intent: Intent, now: datetime) -> Reply:
+        lockin = intent.args.get("mode") != "dnd"
+        if not self.setting("feature_lockin" if lockin else "feature_dnd"):
+            return Reply(f"{'Lock-in mode' if lockin else 'Do not disturb'} is turned off. You can turn it on in the Emerus window, under Features.")
+        on = (features.lockin_status if lockin else features.dnd_status)(self.setting, now)
+        if on:
+            return Reply(f"{on}." if "until" in on else f"{on}, until you say {'unlock' if lockin else 'turn it off'}.")
+        return Reply("You're not locked in. Say lock in to hold reminders and alerts while you focus." if lockin
+                     else "Do not disturb is off. Say do not disturb to hold reminders and alerts.")
+
     def _do_lockin_off(self, intent: Intent, now: datetime) -> Reply:
         was = features.lockin_active(self.setting, now)
         old = str(self.setting("lockin_until") or "")
@@ -953,6 +1003,46 @@ class Engine(ControlMixin, ComposeMixin):
             return self._ask(Pending(intent, res.missing or "time", res.when), q)
         return self._apply_move(kind, obj, res.dt, now)
 
+    def _items_called(self, target: str, kind: str, now: datetime) -> list[tuple[str, object]]:
+        """The reminders and deadlines you may mean by "vitamins", or by "7 am"."""
+        found = [] if kind == "deadline" else [("reminder", r) for r in self._match_reminders(target)]
+        if kind != "reminder" and self.setting("feature_deadlines"):
+            words = [w for w in re.findall(r"[a-z0-9']+", target.lower()) if w not in {"the", "a", "my", "for", "to", "about"}]
+            found += [("deadline", d) for d in self.db.pending_deadlines()
+                      if words and all(re.search(rf"\b{re.escape(w)}", d.title.lower()) for w in words)]
+        if not found:  # "Y-tamins": the one that sounds most like it, if only one does
+            heard = sound(key(target))
+            things = [] if kind == "deadline" else [("reminder", r, r.text) for r in self.db.pending_reminders()]
+            if kind != "reminder" and self.setting("feature_deadlines"):
+                things += [("deadline", d, d.title) for d in self.db.pending_deadlines()]
+            near = [(k, o) for k, o, words in things if len(heard) >= 4 and any(
+                difflib.SequenceMatcher(None, heard, sound(key(w)), autojunk=False).ratio() >= 0.8 for w in [words, *words.split()] if len(w) > 3)]
+            found = near if len(near) == 1 else []
+        if not found and (w := parse_when(f"at {target}" if target[:1].isdigit() else target, now)).hour is not None:
+            things = [] if kind == "deadline" else [("reminder", r) for r in self.db.pending_reminders()]
+            for k, o in things:
+                hour = w.hour % 12 + (12 if w.meridiem == "pm" else 0) if w.meridiem else w.hour
+                same = o.due_at.hour == hour if w.meridiem or w.hour > 12 else o.due_at.hour % 12 == hour % 12
+                if same and o.due_at.minute == (w.minute or 0) and (w.day is None or o.due_at.date() == w.day):
+                    found.append((k, o))
+        return found
+
+    def _do_move_item(self, intent: Intent, now: datetime) -> Reply:
+        target, kind = intent.args.get("target", ""), intent.args.get("kind", "")
+        found = self._items_called(target, kind, now)
+        if not found:
+            what = kind or ("reminder or deadline" if self.setting("feature_deadlines") else "reminder")
+            return Reply(f"I couldn't find a {what} about {target}.")
+        if len(found) > 1:
+            listing = "; ".join(f"{i + 1}: {self._subject(o.text) if k == 'reminder' else o.title} {describe(o.due_at, now)}" for i, (k, o) in enumerate(found[:5]))
+            return self._ask(Pending(intent, "choose_move", options=found[:5]), f"I found several. Which one should I move? {listing}.")
+        return self._move_this(found[0], intent, now)
+
+    def _move_this(self, item: tuple[str, object], intent: Intent, now: datetime) -> Reply:
+        self._pending = None
+        self.remember(item[0], item[1].id)
+        return self._do_followup_move(Intent("followup_move", {k: v for k, v in intent.args.items() if k in ("when_text", "shift_minutes")}), now)
+
     def _apply_move(self, kind: str, obj, new: datetime, now: datetime) -> Reply:
         self._pending = None
         if new - now > timedelta(days=366 * 2):
@@ -964,6 +1054,8 @@ class Engine(ControlMixin, ComposeMixin):
             return Reply(f"Moved. {d.title} is now due {describe(d.due_at, now)}.")
         r = self.db.reschedule_reminder(obj.id, new)
         self.remember("reminder", r.id)
+        if r.text in ("Alarm", "Alarm: timer") and not r.repeat:
+            return Reply(f"Moved. Your {'timer' if 'timer' in r.text else 'alarm'} is set for {describe(r.due_at, now)}.")
         if r.repeat:
             t = r.due_at.strftime("%I:%M %p").lstrip("0")
             return Reply(f"Moved. I'll remind you to {self._subject(r.text)} {recurrence.describe_rule(r.repeat)} "
@@ -1010,9 +1102,56 @@ class Engine(ControlMixin, ComposeMixin):
             return Reply("Routines are turned off. You can turn them on in the Emerus window, under Features.")
         rs = self._routines()
         if not rs:
-            return Reply("You don't have any routines yet. Add one in the Emerus window, under Features.")
+            return Reply("You don't have any routines yet. Say make a routine, or add one in the Emerus window, under Features.")
         return Reply(f"You have {len(rs)} routine{'s' if len(rs) != 1 else ''}: "
                      + "; ".join(r["name"] for r in rs) + ". Say start, then the name.")
+
+    def _step_fine(self, step: str) -> int:
+        """How many things a routine step does, 0 if it can't be one."""
+        steps = self.understanding.plan(step)
+        if not steps:
+            return int(self._plugin_match(rules.normalize(step)) is not None)
+        return 0 if any(s.action in routines.NOT_IN_ROUTINES for s in steps) else len(steps)
+
+    def _do_make_routine(self, intent: Intent, now: datetime) -> Reply:
+        """Name, then steps, then your yes. Nothing is saved before that."""
+        if not self.setting("feature_routines"):
+            return Reply("Routines are turned off. You can turn them on in the Emerus window, under Features.")
+        name, said = routines.clean_name(intent.args.get("name", "")), intent.args.get("said", "")
+        if not name:
+            return self._ask(Pending(intent, "routine_name"), "What should I call it?")
+        existing = self._routines()
+        if wrong := routines.validate(name, ["stop the music"], existing):  # the name alone, before you say all the steps
+            if len(existing) >= routines.MAX_ROUTINES:
+                return Reply(wrong)
+            return self._ask(Pending(Intent("make_routine", {"said": said} if said else {}), "routine_name"), f"{wrong} What should I call it?")
+        if not said:
+            return self._ask(Pending(intent, "routine_steps"), f"What should {name} do? Say the steps, with then between them.")
+        steps = routines.split_steps(said, self._step_fine)
+        bad = [s for s in steps if not self._step_fine(s)]
+        wrong = f"I can't use “{bad[0]}” in a routine." if bad else \
+            routines.validate(name, steps, existing, plugin_match=self._step_fine)
+        if wrong:
+            return self._ask(Pending(Intent("make_routine", {"name": name}), "routine_steps"), f"{wrong} Say the steps again, or say cancel.")
+        return self._ask(Pending(intent, "routine_ok", options=[name, steps]), f"Make a routine called {name}: {', then '.join(steps)}? Say yes to save it.")
+
+    def _continue_routine(self, p: Pending, text: str, norm: str, now: datetime) -> Reply:
+        self._pending = None
+        if p.missing == "routine_name":
+            name = re.sub(r"^(?:(?:call it|name it|it'?s|its name is|called|the name is)\s+)+|\s+(?:routine|please)$", "", norm, flags=re.I)
+            return self._do_make_routine(Intent("make_routine", {**p.intent.args, "name": name[:40]}), now)
+        if p.missing == "routine_steps":
+            return self._do_make_routine(Intent("make_routine", {**p.intent.args, "said": norm[:600]}), now)
+        if rules.said_yes(norm):
+            name, steps = p.options
+            existing = self._routines()
+            if wrong := routines.validate(name, steps, existing, plugin_match=self._step_fine):
+                return Reply(wrong)
+            self.set_setting("routines", existing + [{"name": name, "steps": steps, "time": "", "days": "", "last_run": ""}])
+            return Reply(f"Saved. Say start {name} to run it.")
+        if self.understanding.plan(text):
+            return self._new_request(text, now)
+        return Reply("Okay, I didn't save it.")
 
     def _do_run_routine(self, intent: Intent, now: datetime) -> Reply:
         if not self.setting("feature_routines"):
@@ -1170,7 +1309,7 @@ class Engine(ControlMixin, ComposeMixin):
         if rules.CANCEL_WORDS.match(norm):
             self._pending = None
             return Reply("Okay, I left everything where it is.")
-        if not rules.YES_WORDS.match(norm):
+        if not rules.said_yes(norm):
             return None
         self._pending = None
 
@@ -1283,6 +1422,8 @@ class Engine(ControlMixin, ComposeMixin):
         if (r := self._music_blocked()) is not None:
             return r
         q = intent.args.get("query", "")
+        if intent.args.get("playlist"):
+            return self._play_playlist(intent, q)
         if not q:
             return self._ask(Pending(intent, "music_query"), "What should I play?")
         if intent.args.get("service") == "spotify":
@@ -1304,6 +1445,31 @@ class Engine(ControlMixin, ComposeMixin):
             return Reply(f"Playing music from your library, starting with {tracks[0].label}.", speak="")
         extra = f", plus {len(tracks) - 1} more" if len(tracks) > 1 else ""
         return Reply(f"Playing {tracks[0].label}{extra}.", speak="")
+
+    def _play_playlist(self, intent: Intent, q: str) -> Reply:
+        if not self.spotify_on():
+            return Reply("Playlists come from Spotify, and playing on Spotify is turned off or isn't supported on this computer.")
+        if not q:
+            return self._ask(Pending(intent, "music_query"), "Which playlist?")
+        if self.music is not None:
+            self.music.pause()
+        self.progress(f"Looking for your {q} playlist…" if q != "Liked Songs" else "Opening your liked songs…")
+        try:
+            res = self.spotify.play_playlist(q, restarting=lambda: self.progress("Restarting Spotify, so that I can see your playlists…"))
+        except Exception as e:
+            log.warning("Spotify control failed: %s", e)
+            return Reply("Something went wrong while controlling Spotify.")
+        whose = f" by {res.by}" if res.by and not re.match(r"[\d,.]+ songs?$", res.by) else ""
+        what = "your liked songs" if res.playlist == "Liked Songs" else f"the playlist {res.playlist}{whose}"
+        if res.status == spotify_app.PLAYING:
+            return Reply(f"Playing {what}.", speak="")
+        if res.status == spotify_app.NO_LIST:
+            return Reply(f"I couldn't find a playlist called {q} on Spotify, so I didn't start anything.")
+        if res.status == spotify_app.NO_NAMES:
+            return Reply("I can't see your playlists right now. Close Spotify completely, then ask me again and I'll open it myself.")
+        if res.status == spotify_app.MISSING:
+            return Reply("I couldn't open Spotify. Is it installed on this computer?")
+        return Reply(f"I opened {what}, but couldn't start it. Press play once.")
 
     def _play_on_spotify(self, q: str, show: bool = False) -> Reply:
         """`show`: you said "open Spotify", so its window should be there too, not only the music."""
@@ -1470,13 +1636,25 @@ class Engine(ControlMixin, ComposeMixin):
             return self._do_sort_files(Intent("sort_files", {**p.intent.args, "folder": where}), now)
         if p.missing.startswith("screen_"):
             return self._continue_screen(p, text, norm, now)
-        if p.missing == "message_allow" and rules.YES_WORDS.match(norm):
+        if p.missing == "which_chat" and (answer := self._which_chat(p, text, now)) is not None:
+            return answer
+        if p.missing == "message_allow" and rules.said_yes(norm):
             self._pending = None
             self.set_setting("message_apps", sorted({*(self.setting("message_apps") or []), p.intent.args["app"]}))
             return self._dispatch(p.intent, now)
         if rules.CANCEL_WORDS.match(norm) and p.missing != "confirm_delete":
             self._pending = None
             return Reply("Okay, cancelled.")
+
+        if p.missing.startswith("routine_"):
+            return self._continue_routine(p, text, norm, now)
+
+        if p.missing == "choose_move":
+            m = re.search(r"\b(\d|one|two|three|four|five|first|second|third|fourth|fifth|last)\b", norm.lower())
+            i = (int(m[1]) if m[1].isdigit() else NUM_WORDS[m[1]]) if m else 0
+            i = len(p.options) if i == -1 else i
+            if 1 <= i <= len(p.options):
+                return self._move_this(p.options[i - 1], p.intent, now)
 
         if p.missing == "choose_file":
             low = norm.lower()
@@ -1496,7 +1674,7 @@ class Engine(ControlMixin, ComposeMixin):
 
         if p.missing == "confirm_guess":
             self._pending = None
-            if rules.YES_WORDS.match(norm):
+            if rules.said_yes(norm):
                 reply = self._dispatch(validate(p.intent), now)
                 return self._learn(p.heard, p.options[0], reply) if p.options and p.heard else reply
             if self.understanding.plan(text):
@@ -1512,10 +1690,10 @@ class Engine(ControlMixin, ComposeMixin):
             return self._new_request(text, now) if self.understanding.plan(text) else Reply("Okay, I didn't touch it.", stop=True)
 
         # A clearly new, different request replaces the pending question.
-        new = rules.match(text)
+        new = rules.match_move(text) or rules.match(text)
         # Nothing gets deleted then: only a yes does that.
         if new is not None and new.action != p.intent.action and not (
-                p.missing == "confirm_delete" and rules.YES_WORDS.match(norm)):
+                p.missing == "confirm_delete" and rules.said_yes(norm)):
             self._pending = None
             return self._new_request(text, now)
 
@@ -1568,13 +1746,16 @@ class Engine(ControlMixin, ComposeMixin):
 
         if p.missing == "confirm_delete":
             self._pending = None
-            if rules.YES_WORDS.match(norm):
+            if rules.said_yes(norm):
                 if p.intent.action == "delete_deadline":
                     n = sum(1 for d in p.options if self.db.delete_deadline(d.id))
                     return Reply("Deleted." if n == 1 else f"Deleted {n} deadlines.")
                 n = sum(1 for r in p.options if self.db.delete_reminder(r.id))
                 return Reply("Deleted." if n == 1 else f"Deleted {n} reminders.")
             return Reply("Okay, I didn't delete anything.")
+
+        if p.missing == "choose_move":
+            return self._ask(p, f"Please say a number from 1 to {len(p.options)}, or say cancel.")
 
         if p.missing == "choose_delete":
             m = re.search(r"\b(\d|one|two|three|four|five|first|second|third|fourth|fifth)\b", norm.lower())
@@ -1630,6 +1811,10 @@ class Engine(ControlMixin, ComposeMixin):
 
         if p.missing == "music_query":
             self._pending = None
+            if p.intent.args.get("playlist"):  # "Which playlist?" "the gym one": still a playlist, not a song called that
+                hit = rules.match_playlist(f"play {norm}")
+                name = (hit.args.get("query", "") if hit is not None else "") or re.sub(r"^(?:(?:the|my|play)\s+)+(?=\S)|\s+(?:one|please)$", "", norm, flags=re.I)
+                return self._do_music_play(Intent("music_play", {**p.intent.args, "query": name[:100]}), now)
             return self._do_music_play(Intent("music_play", {"query": norm[:100]}), now)
 
         if p.missing == "confirm_files":
