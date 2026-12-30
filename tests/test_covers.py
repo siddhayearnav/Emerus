@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 
 from emerus.music.covers import LocalCovers, read_cover
 from emerus.music.now_playing import Song
-from emerus.ui.glass_icons import Badge, cover_image
+from emerus.ui.glass_icons import Cover, cover_image
 from test_dock import island  # noqa: F401  (a fixture)
 from test_music_island import STARBOY, make
 
@@ -159,7 +159,7 @@ def test_nothing_or_nonsense_shows_the_icon(island):  # noqa: F811
 
 
 def test_a_wide_picture_is_cut_to_a_square(island):  # noqa: F811
-    b = Badge("music", 40)
+    b = Cover(40)
     img = QImage(400, 200, QImage.Format_RGB32)
     img.fill(QColor("blue"))
     b.set_picture(img)

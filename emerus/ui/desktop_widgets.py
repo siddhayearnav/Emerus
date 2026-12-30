@@ -1,4 +1,4 @@
-"""Optional desktop widgets: small glossy black cards that sit on your desktop.
+"""Optional desktop widgets: small piano black cards that sit on your desktop.
 
 - Today: one timeline of today's reminders and the deadlines in the next 7 days
   (needs the daily brief feature; deadlines need the deadline tracker).
@@ -26,8 +26,8 @@ from emerus.assistant.timeparse import describe
 from emerus.storage.db import Database, now_local
 from emerus.storage.settings import Settings
 from emerus.ui import dock
-from emerus.ui.glass import SOFT, GlassFrame, glass_css
-from emerus.ui.glass_icons import Badge, set_glass_icon
+from emerus.ui.glass import SOFT, PianoFrame, glass_css
+from emerus.ui.glass_icons import set_glass_icon
 from emerus.ui.theme import apply_css, TEXT, controls_css, load_fonts
 from emerus.ui.widgets import clear_layout, divider, icon_button, set_property, set_tip, text
 
@@ -113,7 +113,7 @@ class DesktopWidget(QWidget):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        self.frame = GlassFrame(18)
+        self.frame = PianoFrame(22)
         self.frame.setFixedWidth(self.WIDTH)
         outer.addWidget(self.frame)
         v = QVBoxLayout(self.frame)
@@ -121,7 +121,6 @@ class DesktopWidget(QWidget):
         v.setSpacing(4)
         top = QHBoxLayout()
         top.setSpacing(8)
-        top.addWidget(Badge(key, 22))
         self.title = text(WIDGETS[key][0], "captionstrong")
         top.addWidget(self.title, 1)
         close = icon_button("close", "Hide this widget (turn it back on in Emerus > Features)",

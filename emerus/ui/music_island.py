@@ -1,9 +1,9 @@
-"""Floating music island: a small glossy black pill at the top of the screen.
+"""Floating music island: a small piano black pill at the top of the screen.
 
 It appears only while something is playing or paused, from your music folder
 or in the Spotify app (see emerus/music/now_playing.py), and grows a little when
 you hover it to show the progress, volume and stop. Scroll over it to change the
-volume. Drag it anywhere; it remembers the spot. At the left or right side of the
+volume. A thin line along the bottom shows how far the song is while it's closed. Drag it anywhere; it remembers the spot. At the left or right side of the
 screen it stands upright, and it lies flat again anywhere else. It opens towards the
 middle of the screen, so it always fits. The arrow hides it while the
 music plays on; it comes back from the tray menu, or when you start music again
@@ -16,14 +16,14 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QPainter
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from emerus.ui import dock
-from emerus.ui.glass import GlassFrame, glass_css
-from emerus.ui.glass_icons import Badge, cover_image, plain, set_glass_icon
-from emerus.ui.theme import SECONDARY, TEXT, apply_css, controls_css, load_fonts
+from emerus.ui.glass import PianoFrame, bar_fill, glass_css
+from emerus.ui.glass_icons import Cover, cover_image, plain, set_glass_icon
+from emerus.ui.theme import apply_css, controls_css, load_fonts
 from emerus.ui.widgets import ElidedLabel, divider, icon_button, set_tip, text
 
 WIDTH = 472
@@ -44,11 +44,11 @@ def _fmt(ms: int) -> str:
 class Track(QWidget):
     """A thin bar that is filled up to `frac`."""
 
-    def __init__(self, color: str):
+    def __init__(self, knob: bool = False):
         super().__init__()
         self.setFixedHeight(16)
         self.frac = 0.0
-        self._color = color
+        self._knob = knob
 
     def paintEvent(self, _e):  # noqa: N802
         p = QPainter(self)
@@ -57,13 +57,13 @@ class Track(QWidget):
         r = QRectF(0, self.height() / 2 - 2, self.width(), 4)
         p.setBrush(QColor(255, 255, 255, 44))
         p.drawRoundedRect(r, 2, 2)
+        end = max(4.0, r.width() * min(1.0, self.frac))
         if self.frac > 0:
-            color = QColor(self._color)
-            fill = QLinearGradient(r.topLeft(), r.bottomLeft())
-            fill.setColorAt(0, color)
-            fill.setColorAt(1, color.darker(135))
-            p.setBrush(fill)
-            p.drawRoundedRect(QRectF(r.left(), r.top(), max(4.0, r.width() * min(1.0, self.frac)), 4), 2, 2)
+            p.setBrush(bar_fill(0, end))
+            p.drawRoundedRect(QRectF(0, r.top(), end, 4), 2, 2)
+        if self._knob:
+            p.setBrush(QColor("white"))
+            p.drawEllipse(QPointF(min(max(5.0, end), r.width() - 5), self.height() / 2), 5, 5)
 
 
 class VolumeTrack(Track):
@@ -86,6 +86,26 @@ class VolumeTrack(Track):
         e.accept()
 
 
+class IslandFrame(PianoFrame):
+    """While the island is closed, a thin line along its bottom shows how far the song is."""
+
+    def __init__(self):
+        super().__init__(RADIUS)
+        self.frac = 0.0  # 0 shows no line
+
+    def paintEvent(self, e):  # noqa: N802
+        super().paintEvent(e)
+        if self.frac <= 0:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        y, start, end = self.height() - 4.5, 32.0, self.width() - 32.0
+        at = start + (end - start) * min(1.0, self.frac)
+        for x, ink in ((end, QColor(255, 255, 255, 38)), (at, QBrush(bar_fill(start, at)))):
+            p.setPen(QPen(ink, 2, Qt.SolidLine, Qt.RoundCap))
+            p.drawLine(QPointF(start, y), QPointF(x, y))
+
+
 class MusicIsland(QWidget):
     moved = Signal()  # shown, hidden, moved or resized
     settled = Signal()  # it has a new place to rest
@@ -101,14 +121,14 @@ class MusicIsland(QWidget):
         apply_css(self, controls_css(load_fonts()) + glass_css())
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        self.frame = GlassFrame(RADIUS)
+        self.frame = IslandFrame()
         outer.addWidget(self.frame)
 
         # Both boxes turn when the island stands up: see _turn().
         self.box = QBoxLayout(QBoxLayout.TopToBottom, self.frame)
         self.row = QBoxLayout(QBoxLayout.LeftToRight)
         self.row.setSpacing(8)
-        self.art = Badge("music", 40)  # the song's cover, or a note if it has none
+        self.art = Cover(40)
         self.row.addWidget(self.art)
         self.names = QWidget()
         col = QVBoxLayout(self.names)
@@ -139,7 +159,7 @@ class MusicIsland(QWidget):
         r2 = self.bar_row = QHBoxLayout()
         r2.setSpacing(8)
         self.time, self.total = text("0:00", "caption"), text("0:00", "caption")
-        self.bar = Track(TEXT)
+        self.bar = Track(knob=True)
         r2.addWidget(self.time)
         r2.addWidget(self.bar, 1)
         r2.addWidget(self.total)
@@ -149,7 +169,7 @@ class MusicIsland(QWidget):
         r3 = QHBoxLayout()
         r3.setSpacing(8)
         self.b_down = self._btn("minus", "Volume down", lambda: self.player.change_volume(-0.1))
-        self.level = VolumeTrack(SECONDARY)
+        self.level = VolumeTrack()
         self.level.setMinimumWidth(64)
         self.level.setToolTip("Volume")
         self.level.clicked.connect(self._set_volume)
@@ -234,6 +254,7 @@ class MusicIsland(QWidget):
         pos, dur = self.player.progress()
         self.bar.frac = pos / dur if dur else 0.0
         self.bar.update()
+        self._show_line()
         for w in (self.time, self.bar, self.total):  # no length known, so no progress to show
             w.setVisible(bool(dur))
         self.gap.setVisible(not dur)
@@ -249,6 +270,13 @@ class MusicIsland(QWidget):
         if not self.isVisible():
             self._settle()
             self.show()
+
+    def _show_line(self) -> None:
+        """Only on the closed, flat island: open it has the full bar, and upright it's too narrow."""
+        frac = self.bar.frac if self.more.isHidden() and not self.upright else 0.0
+        if frac != self.frame.frac:
+            self.frame.frac = frac
+            self.frame.update()
 
     def set_tucked(self, on: bool) -> None:
         """Hide the island while the music plays on, or bring it back."""
@@ -277,6 +305,7 @@ class MusicIsland(QWidget):
         if self.more.isVisible() == on:
             return
         self.more.setVisible(on)
+        self._show_line()
         self._fit()
 
     # ------------------------------------------------------------ placement

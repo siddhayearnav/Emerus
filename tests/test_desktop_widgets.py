@@ -68,3 +68,10 @@ def test_empty_and_full_days(make):
 def test_the_x_waits_for_the_mouse(make):
     w, _ = make("reminders")
     assert w.close_button.isHidden()
+
+
+def test_headers_have_no_icon(make):
+    for key in dw.WIDGETS:
+        w, _seen = make(key)
+        top = w.frame.layout().itemAt(0).layout()
+        assert [top.itemAt(i).widget() for i in range(top.count())] == [w.title, w.close_button]

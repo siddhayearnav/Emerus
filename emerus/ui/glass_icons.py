@@ -1,4 +1,4 @@
-"""Solid, shiny purple icons for the widgets and the music island. The rest of Emerus keeps its line icons."""
+"""Solid white button icons and the song's cover, for the widgets and the music island. The rest of Emerus keeps its line icons."""
 
 from __future__ import annotations
 
@@ -22,25 +22,16 @@ _PARTS = {
     "minus": [("M3.8 8H12.2", 2.2, False)],
     "volume": [("M2.4 6.3H4.2L7 4V12L4.2 9.7H2.4Z", 1.4, True),
                ("M9.8 6.2C10.7 7.2 10.7 8.8 9.8 9.8M12 4.2C14 6.3 14 9.7 12 11.8", 1.6, False)],
-    "music": [("M6.2 4.2L12.6 2.8V5.2L6.2 6.6Z", 1, True), ("M6.2 11.6V4.4M12.6 10.2V3", 1.5, False),
-              ("M6.2 11.8A1.7 1.5 0 1 1 2.8 11.8A1.7 1.5 0 1 1 6.2 11.8ZM12.6 10.4A1.7 1.5 0 1 1 9.2 10.4A1.7 1.5 0 1 1 12.6 10.4Z", .8, True)],
-    "reminders": [("M8 2.8C5.8 2.8 4.6 4.4 4.6 6.4V9.2L3.4 11H12.6L11.4 9.2V6.4C11.4 4.4 10.2 2.8 8 2.8Z", 1.2, True),
-                  ("M7 13.6H9", 1.8, False)],
-    "deadlines": [("M4.2 2.6V13.8", 1.7, False), ("M4.4 3.2H12.2L10.4 6L12.2 8.8H4.4Z", 1.1, True)],
-    "today": [("M10.4 8A2.4 2.4 0 1 1 5.6 8A2.4 2.4 0 1 1 10.4 8Z", 1, True),
-              ("M8 1.8V2.6M8 13.4V14.2M1.8 8H2.6M13.4 8H14.2M3.6 3.6L4.2 4.2M11.8 11.8L12.4 12.4M12.4 3.6L11.8 4.2M4.2 11.8L3.6 12.4", 1.6, False)],
 }
-VIOLET = ("#efe4ff", "#a878ff")  # icons on the glass, top to bottom
-TILE = ("#b98cff", "#5b21c9")  # the tile behind a badge's icon
-ON_TILE = ("#ffffff", "#f1eaff")
+WHITE = ("#ffffff", "#e9e4f5")  # top to bottom
 
 
-def _svg(name: str, colors: tuple[str, str]) -> QSvgRenderer:
+def _svg(name: str) -> QSvgRenderer:
     parts = "".join(f'<path d="{d}" stroke-width="{w}" fill="{"url(#g)" if solid else "none"}"/>' for d, w, solid in _PARTS[name])
     return QSvgRenderer(QByteArray(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><defs>'
         f'<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="2.5" x2="0" y2="13.5">'
-        f'<stop offset="0" stop-color="{colors[0]}"/><stop offset="1" stop-color="{colors[1]}"/></linearGradient></defs>'
+        f'<stop offset="0" stop-color="{WHITE[0]}"/><stop offset="1" stop-color="{WHITE[1]}"/></linearGradient></defs>'
         f'<g stroke="url(#g)" stroke-linecap="round" stroke-linejoin="round">{parts}</g></svg>'.encode()))
 
 
@@ -55,7 +46,7 @@ def glass_icon(name: str, size: int) -> QIcon:
     for scale in (1.0, 1.25, 1.5, 2.0, 3.0):  # the usual Windows display scales
         pm = _blank(size, scale)
         p = QPainter(pm)
-        _svg(name, VIOLET).render(p)
+        _svg(name).render(p)
         p.end()
         pm.setDevicePixelRatio(scale)
         icon.addPixmap(pm)
@@ -71,17 +62,16 @@ def set_glass_icon(button: QPushButton, name: str, size: int = 18) -> None:
         button.setIconSize(QSize(size, size))
 
 
-class Badge(QWidget):
-    """A shiny rounded tile with an icon on it, or a picture."""
+class Cover(QWidget):
+    """The song's cover on a rounded tile. Without one the tile is plain black, so the title stays where it is."""
 
-    def __init__(self, name: str, side: int):
+    def __init__(self, side: int):
         super().__init__()
-        self.name = name
         self.picture = QImage()
         self.setFixedSize(side, side)
 
     def set_picture(self, image: QImage) -> None:
-        """Show this instead of the icon. An empty image brings the icon back."""
+        """Show this. An empty image leaves the tile plain."""
         if image.isNull():
             self.picture = image
         else:  # as large as any screen needs it, so drawing stays quick
@@ -96,11 +86,10 @@ class Badge(QWidget):
         p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         shape = QPainterPath()
         shape.addRoundedRect(QRectF(0.5, 0.5, side - 1, side - 1), side * 0.29, side * 0.29)
-        plain_tile = self.picture.isNull()
-        if plain_tile:
+        if self.picture.isNull():
             body = QLinearGradient(0, 0, 0, side)
-            body.setColorAt(0, QColor(TILE[0]))
-            body.setColorAt(1, QColor(TILE[1]))
+            body.setColorAt(0, QColor("#3a3642"))
+            body.setColorAt(1, QColor("#0c0b10"))
             p.fillPath(shape, body)
         else:  # as a brush, so the corners are smooth
             brush = QBrush(self.picture)
@@ -111,16 +100,13 @@ class Badge(QWidget):
         shine = QPainterPath()
         shine.addEllipse(QRectF(-side * 0.3, -side * 0.75, side * 1.6, side * 1.2))
         light = QLinearGradient(0, 0, 0, side * 0.45)
-        light.setColorAt(0, QColor(255, 255, 255, 110 if plain_tile else 64))  # lighter on a cover, to keep its colors
-        light.setColorAt(1, QColor(255, 255, 255, 26 if plain_tile else 10))
+        light.setColorAt(0, QColor(255, 255, 255, 64))
+        light.setColorAt(1, QColor(255, 255, 255, 10))
         p.fillPath(shine, light)
         p.restore()
         p.setPen(QPen(QColor(255, 255, 255, 90), 1))
         p.setBrush(Qt.NoBrush)
         p.drawPath(shape)
-        if plain_tile:
-            inset = side * 0.2
-            _svg(self.name, ON_TILE).render(p, QRectF(inset, inset, side - 2 * inset, side - 2 * inset))
 
 
 SPOTIFY_BORDER = 0.11  # each side of the picture Spotify gives Windows, with its logo in the space below

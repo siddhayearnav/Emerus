@@ -1,20 +1,23 @@
-"""Glossy black glass for the desktop widgets, the music island and the popup's bars.
+"""The shiny surfaces: piano black for the desktop widgets and the music island, and glass for the popup's bars.
 
-The body is see-through black with a trace of the shark's purple. Light falls on it
+The glass is see-through black with a trace of the shark's purple. Light falls on it
 from above: a curved shine over the top, a bright upper edge and a faint glow along
 the bottom. If you picked an outline color in Settings, the edge uses that instead.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QBrush, QColor, QConicalGradient, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient,
+)
 from PySide6.QtWidgets import QFrame
 
-from emerus.ui.theme import OUTLINE_DEFAULT, STRONG_BORDER, outline
+from emerus.ui.theme import OUTLINE_DEFAULT, TEXT, outline
 
 SOFT = "#c8c8c8"  # secondary text: lighter than elsewhere, so it reads on the shine too
 SHINE = 64.0  # the shine never reaches further down than this, so a tall card isn't washed out
+REFLECTION = 190.0  # and the reflection on piano black no further than this
 
 
 def _fade(x1, y1, x2, y2, *stops) -> QLinearGradient:
@@ -69,15 +72,57 @@ def paint_glass(p: QPainter, rect: QRectF, radius: float, gloss: float = 1.0) ->
     p.drawRoundedRect(inner, max(0.0, radius - 1), max(0.0, radius - 1))
 
 
-class GlassFrame(QFrame):
-    """A frame with the glass finish. The stylesheet has no say in its background."""
+def paint_piano(p: QPainter, rect: QRectF, radius: float) -> None:
+    """Piano black: deep, polished black with one sharp reflection sweeping in from the top right."""
+    p.setRenderHint(QPainter.Antialiasing)
+    r = rect.adjusted(0.5, 0.5, -0.5, -0.5)
+    radius = min(radius, r.height() / 2, r.width() / 2)
+    left, top, right, bottom = r.left(), r.top(), r.right(), r.bottom()
+    shape = QPainterPath()
+    shape.addRoundedRect(r, radius, radius)
+    p.fillPath(shape, _fade(left, top, left, bottom, (0, QColor(20, 18, 25, 250)), (0.3, QColor(5, 4, 8, 250)),
+                            (1, QColor(0, 0, 0, 250))))
+
+    p.save()
+    p.setClipPath(shape)
+    reach = min(r.height(), REFLECTION)
+    start, bend = left + r.width() * 0.46, left + r.width() * 0.8
+    light = QPainterPath(QPointF(start, top))
+    light.lineTo(right, top)
+    light.lineTo(right, top + reach)
+    light.quadTo(bend, top + reach * 0.45, start, top)
+    p.fillPath(light, _fade(right, top, left + r.width() * 0.6, top + reach * 0.8,
+                            (0, _white(92)), (0.55, _white(30)), (1, _white(12))))
+    p.fillRect(QRectF(left, top, r.width(), 12), _fade(left, top, left, top + 12, (0, _white(70)), (1, _white(0))))
+    p.fillRect(QRectF(left, bottom - 10, r.width(), 10),
+               _fade(left, bottom - 10, left, bottom, (0, _white(0)), (1, _white(24))))
+    p.restore()
+
+    p.setBrush(Qt.NoBrush)
+    if outline() == OUTLINE_DEFAULT:  # brightest where the light comes from
+        edge = QConicalGradient(r.center(), 90)
+        for at, alpha in ((0, 120), (0.25, 60), (0.5, 26), (0.75, 170), (1, 120)):
+            edge.setColorAt(at, _white(alpha))
+        p.setPen(QPen(QBrush(edge), 1))
+    else:
+        p.setPen(QPen(QColor(outline()), 1))
+    p.drawPath(shape)
+
+
+def bar_fill(start: float, end: float) -> QLinearGradient:
+    """The played part of a bar: the shark's purple, brighter towards the end."""
+    return _fade(start, 0, end, 0, (0, QColor("#a878ff")), (0.5, QColor("#a878ff")), (1, QColor("#e6d8ff")))
+
+
+class PianoFrame(QFrame):
+    """A frame with the piano black finish. The stylesheet has no say in its background."""
 
     def __init__(self, radius: float):
         super().__init__()
         self.radius = radius
 
     def paintEvent(self, _e):  # noqa: N802
-        paint_glass(QPainter(self), QRectF(self.rect()), self.radius)
+        paint_piano(QPainter(self), QRectF(self.rect()), self.radius)
 
 
 def _css_fade(top: int, middle: int, bottom: int) -> str:
@@ -88,15 +133,17 @@ def _css_fade(top: int, middle: int, bottom: int) -> str:
 
 
 def glass_css() -> str:
-    """Buttons, tiles and lines that sit on the glass. Goes after controls_css()."""
+    """Text, buttons and lines on piano black. Goes after controls_css()."""
+    purple = "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {}, stop:0.49 {}, stop:0.5 {}, stop:1 {})".format
     return f"""
-    QLabel#caption, QLabel#captionstrong {{ color: {SOFT}; }}
-    QFrame#divider, QFrame#vdivider {{ background: rgba(255,255,255,34); }}
-    QFrame#tile {{ background: {_css_fade(78, 38, 16)}; border: 1px solid rgba(255,255,255,56); border-radius: 12px; }}
+    QLabel#caption {{ color: {SOFT}; }}
+    QLabel#captionstrong {{ font-size: 13px; color: {TEXT}; }}
+    QFrame#divider, QFrame#vdivider {{ background: rgba(255,255,255,40); }}
     QPushButton#icon {{ border-radius: 16px; }}
     QPushButton#icon:hover {{ background: {_css_fade(72, 38, 20)}; }}
     QPushButton#icon:pressed {{ background: rgba(255,255,255,20); }}
-    QPushButton#iconbox {{ background: {_css_fade(96, 52, 24)}; border: 1px solid {STRONG_BORDER}; border-radius: 16px; }}
-    QPushButton#iconbox:hover {{ background: {_css_fade(130, 78, 44)}; }}
-    QPushButton#iconbox:pressed {{ background: rgba(255,255,255,34); }}
+    QPushButton#iconbox {{ background: {purple("#c9a6ff", "#8b4dff", "#6a26e6", "#8f55ff")};
+        border: 1px solid rgba(255,255,255,120); border-radius: 16px; }}
+    QPushButton#iconbox:hover {{ background: {purple("#d8bfff", "#9c66ff", "#7a39f0", "#a06dff")}; }}
+    QPushButton#iconbox:pressed {{ background: #6a26e6; }}
     """

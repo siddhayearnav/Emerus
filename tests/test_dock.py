@@ -229,3 +229,15 @@ def test_every_glass_icon_draws_something():
     for name in glass_icons._PARTS:
         img = glass_icons.glass_icon(name, 18).pixmap(18, 18).toImage()
         assert any(img.pixelColor(x, y).alpha() > 200 for x in range(img.width()) for y in range(img.height())), name
+
+
+def test_the_closed_island_shows_how_far_the_song_is(island):
+    w = island()
+    assert w.frame.frac == 0.5  # 5 of 10 seconds
+    w.set_open(True)
+    assert w.frame.frac == 0  # the full bar is there instead
+    w.set_open(False)
+    assert w.frame.frac == 0.5
+    drag(w, (island.area.x() + 20, 300))
+    w.refresh()
+    assert w.upright and w.frame.frac == 0
