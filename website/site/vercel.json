@@ -97,7 +97,7 @@
     },
     {
       "source": "/download",
-      "destination": "https://github.com/siddhayearnav/Emerus/releases/download/v0.7.0/Emerus-Setup-0.7.0-with-barks.exe",
+      "destination": "https://github.com/siddhayearnav/Emerus/releases/download/v0.7.1/Emerus-Setup-0.7.1-with-barks.exe",
       "permanent": false
     }
   ]
