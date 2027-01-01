@@ -4,6 +4,7 @@
   (needs the daily brief feature; deadlines need the deadline tracker).
 - Reminders: what's coming up next.
 - Deadlines: what's due soon, led by the time left (needs the deadline tracker).
+- Checklist: what's left of today's checklist, in the shark's mouth. Click a task to check it off.
 
 Each one is off until you switch it on in Emerus > Features. They sit below
 other windows, can be dragged anywhere, and remember their position. Near a screen
@@ -20,14 +21,16 @@ from typing import Callable
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRect, Qt, QTimer
 from PySide6.QtGui import QFont, QFontMetrics, QGuiApplication, QTextLayout, QTextOption
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from emerus.assistant import checklist
 from emerus.assistant.timeparse import describe
 from emerus.storage.db import Database, now_local
 from emerus.storage.settings import Settings
 from emerus.ui import dock
 from emerus.ui.glass import SOFT, PianoFrame, glass_css
 from emerus.ui.glass_icons import set_glass_icon
+from emerus.ui.jaws import ART, GUMS, LIP, NOTE, PX, TOP, JawsFrame
 from emerus.ui.theme import apply_css, TEXT, controls_css, load_fonts
 from emerus.ui.widgets import clear_layout, divider, icon_button, set_property, set_tip, text
 
@@ -36,6 +39,7 @@ WIDGETS = {
     "reminders": ("Reminders", "widget_reminders", None),
     "deadlines": ("Deadlines", "widget_deadlines", "feature_deadlines"),
     "today": ("Today", "widget_today", "feature_daily_brief"),
+    "checklist": ("Checklist", "widget_checklist", None),
 }
 
 
@@ -45,6 +49,8 @@ def _style(font: str) -> str:
     QLabel#when {{ font-size: 14px; color: {SOFT}; }}
     QLabel#left {{ font-size: 20px; font-weight: 600; color: {SOFT}; }}
     QLabel#when[next="true"], QLabel#left[next="true"] {{ color: {TEXT}; font-weight: 600; }}
+    QCheckBox {{ font-size: 15px; font-weight: 600; spacing: 12px; }}
+    QCheckBox::indicator {{ width: 15px; height: 15px; border: 1px solid {TEXT}; border-radius: 5px; background: transparent; }}
     """
 
 
@@ -97,6 +103,7 @@ def fit(value: str, width: int, px: int, most: int = 2) -> str:
 class DesktopWidget(QWidget):
     WIDTH = 280
     TODAY_ROWS, LATER_ROWS = 5, 3
+    FRAME = PianoFrame
 
     def __init__(self, key: str, settings: Settings, db: Database, on_close: Callable[[str], None],
                  on_drop: Callable[[str], None] = lambda _key: None):
@@ -113,7 +120,7 @@ class DesktopWidget(QWidget):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        self.frame = PianoFrame(22)
+        self.frame = self.FRAME(22)
         self.frame.setFixedWidth(self.WIDTH)
         outer.addWidget(self.frame)
         v = QVBoxLayout(self.frame)
@@ -274,6 +281,71 @@ class DesktopWidget(QWidget):
             self.go(self.spot)  # a click may have stopped it halfway
 
 
+class JawsWidget(DesktopWidget):
+    """Today's checklist in the shark's mouth. What you check off gets eaten, and the mouth closes that much."""
+
+    FRAME = JawsFrame
+    ROWS, ROW = 6, 36
+    CHEW = 1200  # ms a checked task stays, so a wrong click can be undone right there
+
+    def __init__(self, *args, on_toggle: Callable[[], None] = lambda: None, on_eaten: Callable[[], None] = lambda: None):
+        super().__init__(*args)
+        self.on_toggle = on_toggle
+        self._chewing: set[int] = set()
+        self._chew = QTimer(self)
+        self._chew.setSingleShot(True)
+        self._chew.setInterval(self.CHEW)
+        self._chew.timeout.connect(lambda: (self._chewing.clear(), self.refresh(), on_eaten()))
+        self.title.setText("")
+        self.close_button.setObjectName("iconbox")  # there's nothing black behind it here
+        self.frame.layout().setContentsMargins(34, 8, 20, 0)
+        self.frame.layout().setSpacing(0)
+        self.body.setSpacing(0)
+
+    def _toggle(self, tid: int, on: bool) -> None:
+        self.db.set_checklist_done(tid, now_local().date(), on)
+        self._chewing.add(tid)
+        self._chew.start()
+        self._count()
+        self.on_toggle()
+
+    def _count(self) -> list:
+        tasks = self.db.checklist(now_local().date())
+        done, total, _ = checklist.progress(tasks)
+        self.frame.count = f"{done}/{total}" if total else ""
+        self.frame.note = f"{done}/{total}. Nothing left to eat."
+        self.frame.update()
+        return tasks
+
+    def refresh(self) -> None:
+        clear_layout(self.body)
+        tasks = self._count()
+        food = [t for t in tasks if not t.done or t.id in self._chewing]
+        self.frame.open = bool(food) or not tasks
+        if self.frame.open:
+            self.body.addSpacing(LIP + GUMS - 8 - self.close_button.sizeHint().height())
+            for t in food[:self.ROWS]:
+                box = QCheckBox(fit(t.title, self.WIDTH - 90, 15, most=1).replace("&", "&&"))
+                box.setAccessibleName(t.title)
+                box.setFocusPolicy(Qt.NoFocus)
+                box.setCursor(Qt.PointingHandCursor)
+                box.setFixedHeight(self.ROW)
+                box.setChecked(t.done)
+                if box.text().endswith("…"):
+                    set_tip(box, t.title)
+                box.clicked.connect(lambda on, i=t.id: self._toggle(i, on))
+                self.body.addWidget(box)
+            if len(food) > self.ROWS:
+                self._empty(f"{len(food) - self.ROWS} more")
+            if not tasks:
+                self._empty("I'm hungry. Say “add reading to my checklist”.")
+            self.body.addSpacing(GUMS)
+        else:
+            self.body.addSpacing((ART - TOP) * PX + NOTE - 8 - self.close_button.sizeHint().height())
+        self.frame.adjustSize()
+        self.adjustSize()
+
+
 class WidgetManager:
     """Shows or hides each desktop widget according to Settings, and keeps them lined up."""
 
@@ -307,7 +379,8 @@ class WidgetManager:
             w = self.widgets.get(key)
             if want:
                 if w is None:
-                    w = DesktopWidget(key, self.s, self.db, self._close, self._dropped)
+                    args = (key, self.s, self.db, self._close, self._dropped)
+                    w = JawsWidget(*args, on_toggle=self.on_change, on_eaten=self.arrange) if key == "checklist" else DesktopWidget(*args)
                     self.widgets[key] = w
                 w.refresh()
                 coming.append(w)

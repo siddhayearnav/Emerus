@@ -1,4 +1,4 @@
-"""SQLite storage for the only two things Emerus keeps: settings and reminders.
+"""SQLite storage for what Emerus keeps: settings, reminders and the daily checklist.
 
 Schema
 ------
@@ -11,6 +11,11 @@ deadlines(id INTEGER PRIMARY KEY, title TEXT, due_at TEXT, status TEXT,
 focus_sessions(id INTEGER PRIMARY KEY, kind TEXT, started_at TEXT,
           ended_at TEXT, minutes INTEGER)                   -- optional: pomodoro and
                                                             -- lock-in time, for stats
+checklist_tasks(id INTEGER PRIMARY KEY, title TEXT, created_at TEXT,
+          is_active INTEGER)                                -- 0: removed, its days are kept
+checklist_done(task_id INTEGER, date TEXT, is_completed INTEGER,
+          completed_at TEXT)                                -- one row per task and day. No row: not done,
+                                                            -- so every day starts unchecked by itself
 
 No audio, transcripts or conversation history are ever written here.
 The deadlines table stays empty unless you turn it on and use it.
@@ -23,11 +28,11 @@ import json
 import sqlite3
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Focus sessions older than this are removed (they only feed the weekly stats).
 FOCUS_RETENTION = timedelta(days=120)
@@ -69,6 +74,13 @@ class FocusSession:
     started_at: datetime
     ended_at: datetime
     minutes: int
+
+
+@dataclass(frozen=True)
+class ChecklistTask:
+    id: int
+    title: str
+    done: bool  # on the day that was asked about
 
 
 class Database:
@@ -122,6 +134,23 @@ class Database:
                     started_at TEXT NOT NULL,
                     ended_at TEXT NOT NULL,
                     minutes INTEGER NOT NULL
+                )"""
+            )
+            c.execute(
+                """CREATE TABLE IF NOT EXISTS checklist_tasks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    is_active INTEGER NOT NULL DEFAULT 1
+                )"""
+            )
+            c.execute(
+                """CREATE TABLE IF NOT EXISTS checklist_done (
+                    task_id INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    is_completed INTEGER NOT NULL,
+                    completed_at TEXT,
+                    PRIMARY KEY (task_id, date)
                 )"""
             )
             c.execute(
@@ -372,3 +401,57 @@ class Database:
                     self._conn.execute("DELETE FROM focus_sessions WHERE id=?", (r["id"],))
                     removed += 1
         return removed
+
+    # ------------------------------------------------------- daily checklist
+    def checklist(self, day: date) -> list[ChecklistTask]:
+        """Every task, oldest first, and whether it was done on that day."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT t.id, t.title, COALESCE(d.is_completed, 0) AS done FROM checklist_tasks t "
+                "LEFT JOIN checklist_done d ON d.task_id=t.id AND d.date=? WHERE t.is_active=1 ORDER BY t.id",
+                (day.isoformat(),),
+            ).fetchall()
+        return [ChecklistTask(r["id"], r["title"], bool(r["done"])) for r in rows]
+
+    def _checklist_has(self, title: str, but: int = 0) -> bool:
+        def same(t: str) -> str:
+            return " ".join(t.casefold().split()).strip(" .!?")
+
+        rows = self._conn.execute("SELECT id, title FROM checklist_tasks WHERE is_active=1").fetchall()
+        return any(same(r["title"]) == same(title) and r["id"] != but for r in rows)
+
+    def add_checklist_task(self, title: str) -> Optional[ChecklistTask]:
+        """None if there's already a task with this name."""
+        with self._lock:
+            if self._checklist_has(title):
+                return None
+            cur = self._conn.execute("INSERT INTO checklist_tasks(title, created_at) VALUES(?, ?)", (title, now_local().isoformat()))
+        return ChecklistTask(cur.lastrowid, title, False)
+
+    def rename_checklist_task(self, tid: int, title: str) -> bool:
+        """False if another task has this name."""
+        with self._lock:
+            if self._checklist_has(title, but=tid):
+                return False
+            return self._conn.execute("UPDATE checklist_tasks SET title=? WHERE id=?", (title, tid)).rowcount > 0
+
+    def remove_checklist_task(self, tid: int) -> bool:
+        """Takes it off the list. The days it was done stay saved."""
+        with self._lock:
+            return self._conn.execute("UPDATE checklist_tasks SET is_active=0 WHERE id=? AND is_active=1", (tid,)).rowcount > 0
+
+    def set_checklist_done(self, tid: int, day: date, done: bool) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO checklist_done(task_id, date, is_completed, completed_at) VALUES(?, ?, ?, ?)",
+                (tid, day.isoformat(), int(done), now_local().isoformat() if done else None),
+            )
+
+    def delete_all_checklist(self) -> int:
+        """Every task and every past day, for good."""
+        with self._lock:
+            n = self._conn.execute("SELECT COUNT(*) FROM checklist_tasks WHERE is_active=1").fetchone()[0]
+            self._conn.execute("DELETE FROM checklist_done")
+            self._conn.execute("DELETE FROM checklist_tasks")
+            self._conn.execute("VACUUM")
+        return n

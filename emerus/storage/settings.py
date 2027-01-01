@@ -115,6 +115,7 @@ DEFAULTS: dict[str, Any] = {
     "widget_reminders": False,
     "widget_deadlines": False,
     "widget_today": False,
+    "widget_checklist": False,
     "widget_positions": {},
     "widget_edges": {},  # the screen edge each one is docked at, "" for none (see emerus/ui/dock.py)
     # Floating music island: appears at the top of the screen while music plays.

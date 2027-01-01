@@ -64,6 +64,10 @@ If Windows says that **Smart App Control** blocked the file, there's no "Run any
 | "Move the vitamins one to 9 am" / "Move my 5 pm reminder to 6 pm" | Moves an older reminder or deadline. If several fit, it asks which |
 | "Set an alarm for 7, no wait, 8 am" / "Open Chrome, I mean Spotify" | Uses the correction. Emails, messages and text you dictate stay as you said them |
 | "Cancel it" / "Scrap that" | Deletes the reminder you just made, after you say yes |
+| "Add a task to my checklist: go to the gym" / "Add reading for 30 minutes to my daily tasks" | Adds it to your daily checklist. A task that's already there isn't added twice |
+| "Mark gym as completed" / "Uncheck reading" | Checks a daily task off, or unchecks it. If several fit, it asks which |
+| "What's left on my checklist?" / "How many tasks have I completed today?" | Tells you how today is going |
+| "Rename reading to read a book on my checklist" / "Remove meditation from my checklist" | Renames a task, or removes it after you say yes |
 | "Snooze" / "Snooze for 5 minutes" | After a reminder goes off: reminds you again (10 minutes if you don't say) |
 
 ### Optional features (off until you switch them on)
@@ -116,6 +120,7 @@ Turn these on in the Emerus window, under **Features**.
 - **Reminders widget**: your next few reminders.
 - **Deadlines widget**: what's due soon with time-left badges (needs the deadline tracker).
 - **Today widget**: the date and one timeline of today's reminders and the deadlines in the next 7 days (needs the daily brief; deadlines need the deadline tracker).
+- **Checklist widget**: the shark with what's left of your daily checklist in its mouth. Click a task and it gets eaten. You have a second to click again if it was the wrong one. When everything is done the mouth snaps shut.
 - **Music island** (on by default): a floating piano black player at the top of the screen that appears only while music is playing or paused, from your folder or in the Spotify app. Previous, play/pause and next are always there, next to the song's cover (from Spotify, the song file, or a cover.jpg in its folder); a thin line along the bottom shows how far the song is. Hover it for the progress bar, volume and stop, or scroll over it to change the volume. For Spotify, that changes the computer's volume, and stop pauses the song and hides the island until something plays again. The arrow button hides the island while the music plays on. To bring it back, right-click the Emerus tray icon and choose Show music island; it also comes back when you start music again after stopping it. Drag it anywhere: at the left or right side of the screen it stands upright, and anywhere else it lies flat.
 
 Drag them anywhere and they remember the spot. Near a screen edge they line up by themselves, stacked on the left and right and side by side at the top and bottom, without covering each other or the music island. If a screen is unplugged or changes size, they move to where you can see them. Move the mouse over a widget to see its X, which hides it and turns its switch off.
@@ -283,13 +288,14 @@ Close the installed Emerus first if you have it. Both use the same data, and onl
 Open it from the tray icon (**Open Emerus window**) or the settings button on the card. Closing it keeps Emerus running in the tray.
 
 - **Home**: live status (state, Talk, mic on/off), a box to type requests, today's reminders and deadlines due in the next 7 days.
+- **Checklist**: your daily tasks with a progress bar. Add, rename, remove and check them off. Every day starts unchecked, and the days before stay saved.
 - **Reminders**: add reminders with a date picker, see what's coming up, delete one.
 - **Deadlines**: the same for deadlines, with "time left" badges. Shows a switch-on card while the tracker is off.
 - **Focus**: the Pomodoro timer (start, skip, stop, lengths, lock in during focus rounds) and a chart of this week's focus time.
 - **Features**: an on/off switch and the options for every optional feature above, the desktop widgets, the music island, Spotify and the wake word.
 - **Commands**: your own phrases for modes and commands.
 - **Settings**: shortcut, push to talk, start hidden, wake word, microphone, voice, names to spell your way, screen recording sound, outline color, Ollama model, music folder.
-- **Privacy**: what's stored and where, network status (including any blocked attempts), and buttons to delete all reminders, deadlines, focus history or the search index.
+- **Privacy**: what's stored and where, network status (including any blocked attempts), and buttons to delete all reminders, deadlines, the daily checklist, focus history or the search index.
 
 ### Appearance
 
@@ -356,6 +362,7 @@ emerus/
     actions.py         the fixed list of allowed actions and argument validation
     timeparse.py       deterministic date/time parsing; asks instead of guessing
     engine.py          request -> validated action -> reply; one pending follow-up in RAM
+    checklist.py       the daily checklist: what you can say, and which task you mean
     features.py        optional deadline alerts, daily brief, do-not-disturb checks
     apps.py            optional app launcher: approved list, matching, launch
     usedapps.py        suggests your most-used apps for the launcher

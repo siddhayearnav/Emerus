@@ -96,7 +96,7 @@ def desk(tmp_path):
     app = QApplication.instance() or QApplication([])
     db = Database(tmp_path / "x.db")
     s = Settings(db)
-    for key in ("feature_deadlines", "feature_daily_brief", "widget_reminders", "widget_deadlines", "widget_today"):
+    for key in ("feature_deadlines", "feature_daily_brief", "widget_reminders", "widget_deadlines", "widget_today", "widget_checklist"):
         s.set(key, True)
     made = []
 

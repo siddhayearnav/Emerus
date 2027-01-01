@@ -28,7 +28,7 @@ from typing import Callable, Collection, Iterable, Optional
 
 import numpy as np
 
-from emerus.assistant import capture, dogs, mend, rules, slang, tidy, wordings
+from emerus.assistant import capture, checklist, dogs, mend, rules, slang, tidy, wordings
 from emerus.assistant.actions import Intent
 from emerus.assistant.artists import Artists, key, sound
 from emerus.assistant.closeapp import COMMON
@@ -388,6 +388,7 @@ class Understanding:
         self.locked_in: Callable[[], bool] = lambda: False  # set by the engine: then "unlock" is expected
         self.recording: Callable[[], bool] = lambda: False  # set by the engine: then "cut" and "stop" are about that
         self.recorded: Callable[[], Collection[str]] = tuple  # the same: then "mic off" may be about the recording
+        self.on_checklist: Callable[..., bool] = lambda _n, surely=False: False  # the same: is this one of your daily tasks?
         self.artists = Artists()
         self._apps: set[str] = set(COMMON)
         self._sounds: list[tuple[str, Optional[tuple], str]] = []
@@ -501,6 +502,8 @@ class Understanding:
             t = self._heard_re.sub(swap, t)
         lead = rules.WAKE_PREFIX.match(t)
         head, body = (t[:lead.end()], t[lead.end():]) if lead else ("", t)
+        if (task := checklist.misheard(body)) and self.on_checklist(task, surely=True):
+            return f"{head}uncheck {task}"
         loose = rules.loosen(body)
         if loose and body.lower().find(loose.lower()) > 0:  # "can you open sport event"
             cut = body.lower().find(loose.lower())
@@ -545,12 +548,25 @@ class Understanding:
         if _THANKS.fullmatch(text.strip()):
             return [Intent("dismiss")]
         t = rules.normalize(text)
+        task = self._checklist(t)
+        if task is not None:
+            return [task]
         usual = slang.usual(t, self.is_app, self._is_artist)
         if usual and _THANKS.fullmatch(usual):
             return [Intent("dismiss")]
         if usual and (steps := self._plan(usual)):
             return steps
-        return self._plan(t)
+        if steps := self._plan(t):
+            return steps
+        m = re.fullmatch(r"check (?P<task>.+)", rules.loosen(t), re.I)
+        if m and self.on_checklist(m["task"], surely=True):  # last, so "check my email" is still about your email
+            return [Intent("checklist_mark", {"target": m["task"]})]
+        task = checklist.match(rules.loosen(t))  # nothing else, so it's about a task you don't have
+        return [task] if task is not None else []
+
+    def _checklist(self, t: str) -> Optional[Intent]:
+        hit = checklist.match(rules.loosen(t))
+        return hit if hit is not None and (hit.args.get("sure") or self.on_checklist(hit.args["target"])) else None
 
     def _plan(self, t: str) -> list[Intent]:
         if (hit := capture.match(t, self.recording(), self.recorded())) is not None:  # "stop and save the recording" is one thing
@@ -569,6 +585,8 @@ class Understanding:
 
     def _match(self, text: str) -> Optional[Intent]:
         """rules.match(), for the many other ways to say the same thing too."""
+        if (task := self._checklist(rules.normalize(text))) is not None:
+            return task
         hit = self._by_wording(text)
         if hit is None or hit.action in ("open_app", "close_app") and not self.is_app(hit.args.get("name", "")) \
                 or hit.action == "create_reminder" and "when_text" not in hit.args:

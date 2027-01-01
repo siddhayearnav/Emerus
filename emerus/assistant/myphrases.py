@@ -53,6 +53,8 @@ COMMANDS = [
     Command("timer", "Everyday", "Set a timer", "set a timer for", "rest", "10 minutes"),
     Command("reminders", "Everyday", "Read my reminders", "what reminders do I have"),
     Command("deadlines", "Everyday", "Read my deadlines", "what deadlines do I have"),
+    Command("checklist", "Everyday", "Read my checklist", "what's left on my checklist"),
+    Command("checklist_add", "Everyday", "Add a daily task", "add to my checklist", "rest", "go to the gym"),
     Command("calendar", "Everyday", "Read my calendar", "what's on my calendar"),
     Command("brief", "Everyday", "Daily brief", "daily brief"),
     Command("time", "Everyday", "Tell the time", "what time is it"),

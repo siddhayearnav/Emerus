@@ -1,8 +1,8 @@
-"""The main Emerus window: Home, Reminders, Deadlines, Focus, Features, Commands, Settings, Privacy.
+"""The main Emerus window: Home, Checklist, Reminders, Deadlines, Focus, Features, Commands, Settings, Privacy.
 
 Built to the "Emerus" design in Figma. The shared pieces are in widgets.py and
 the colors and styles in theme.py. The Focus page and the newer features are in
-extras.py, and the Commands page is in commands_page.py.
+extras.py, the Commands page is in commands_page.py and the Checklist page in checklist_page.py.
 """
 
 from __future__ import annotations
@@ -49,6 +49,7 @@ from emerus.storage.db import Database, now_local
 from emerus.storage.settings import Settings
 from emerus.ui.app_list import AppListMixin, app_detail
 from emerus.ui.calendar_card import CalendarMixin
+from emerus.ui.checklist_page import ChecklistMixin
 from emerus.ui.commands_page import CommandsMixin
 from emerus.ui.control_card import ControlCardMixin
 from emerus.ui.extras import REPEAT_CHOICES, ExtrasMixin
@@ -115,6 +116,7 @@ class Hooks:
     mic_access: Callable[[bool], None] = lambda _on: None  # the switch on the Privacy page
     open_popup: Callable[[], None] = lambda: None
     widgets_changed: Callable[[], None] = lambda: None
+    checklist_changed: Callable[[], None] = lambda: None
     open_dictation: Callable[[], None] = lambda: None
     dnd_changed: Callable[[], None] = lambda: None
     outline_changed: Callable[[str], None] = lambda _c: None
@@ -132,8 +134,8 @@ class Hooks:
     delete_search_index: Callable[[], None] = lambda: None
 
 
-class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, ControlCardMixin, MailCardMixin, QMainWindow):
-    PAGES = ["Home", "Reminders", "Deadlines", "Focus", "Features", "Commands", "Settings", "Privacy"]
+class MainWindow(AppListMixin, ExtrasMixin, ChecklistMixin, CommandsMixin, CalendarMixin, ControlCardMixin, MailCardMixin, QMainWindow):
+    PAGES = ["Home", "Checklist", "Reminders", "Deadlines", "Focus", "Features", "Commands", "Settings", "Privacy"]
 
     def __init__(self, settings: Settings, db: Database, hooks: Hooks):
         super().__init__()
@@ -142,7 +144,7 @@ class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, Contro
         self.hooks = hooks
         self.setWindowTitle("Emerus")
         self.resize(980, 640)  # plus the title bar
-        self.setMinimumSize(860, 560)
+        self.setMinimumSize(860, 600)
         apply_css(self, _style(load_fonts()))
         self._state, self._detail, self._mic, self._paused = "Processing", "Starting up…", False, False
         self.switches: dict[str, Toggle] = {}  # setting -> its switch
@@ -160,7 +162,7 @@ class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, Contro
 
         self.pages: dict[str, QWidget] = {}
         builders = {
-            "Home": self._page_home, "Reminders": self._page_reminders, "Deadlines": self._page_deadlines,
+            "Home": self._page_home, "Checklist": self._page_checklist, "Reminders": self._page_reminders, "Deadlines": self._page_deadlines,
             "Focus": self._page_focus, "Features": self._page_features, "Commands": self._page_commands, "Settings": self._page_settings, "Privacy": self._page_privacy,
         }
         for name in self.PAGES:
@@ -534,6 +536,8 @@ class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, Contro
                       "Needs the deadline tracker.", "widget_deadlines")
         self._feature("sun", "Today widget", "Today’s reminders and this week’s deadlines on your desktop. "
                       "Needs the daily brief.", "widget_today")
+        self._feature("checklist", "Checklist widget", "Today’s checklist in the shark’s mouth on your desktop. "
+                      "Click a task and it gets eaten.", "widget_checklist")
 
         b = self._feature("deadlines", "Deadline tracker", "Track due dates and get reminded before them.",
                           "feature_deadlines").body()
@@ -1006,6 +1010,8 @@ class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, Contro
              lambda: self._confirm_delete("reminders", self.db.delete_all_reminders)),
             ("Deadlines", "Saved on this PC, if you use the deadline tracker.",
              lambda: self._confirm_delete("deadlines", self.db.delete_all_deadlines)),
+            ("Daily checklist", "Your tasks, and which ones you did each day.",
+             lambda: self._confirm_delete("daily tasks", self.db.delete_all_checklist)),
             ("Focus history", "Start, end and length of focus sessions. Nothing else.",
              lambda: self._confirm_delete("focus sessions", self.db.delete_all_focus_sessions)),
             ("Search index", "A list of the files in the folders you chose, if file search is on.", self._delete_index),
@@ -1121,7 +1127,7 @@ class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, Contro
         idx, srv, mgr = self.hooks.search, self.hooks.handoff, self.hooks.plugins
         return (
             now_local().strftime("%Y-%m-%d %H:%M"), repr(self.s.as_dict()),
-            repr(self.db.pending_reminders()), repr(self.db.pending_deadlines()),
+            repr(self.db.pending_reminders()), repr(self.db.pending_deadlines()), repr(self.db.checklist(now_local().date())),
             repr([(p.file, p.status, p.error) for p in mgr.plugins]) if mgr is not None else "",
             (idx.building, idx.last_built) if idx is not None else None,
             (srv.running, srv.last_seen) if srv is not None else None,
@@ -1141,6 +1147,7 @@ class MainWindow(AppListMixin, ExtrasMixin, CommandsMixin, CalendarMixin, Contro
         self._seen = self._snapshot()
         self._sync_features()
         self._refresh_home(now)
+        self._refresh_checklist()
         self._refresh_list("reminder", now)
         self._refresh_list("deadline", now)
         self._refresh_feature_lists(now)

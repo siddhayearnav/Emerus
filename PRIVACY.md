@@ -39,6 +39,7 @@ Microphone ──> [RAM] wake word check (openWakeWord, on your PC)
 | Conversation history | No. Emerus keeps at most one pending follow-up question in memory, for 90 seconds | |
 | Reminders | Yes, because they must survive a restart. Text and due time only | `%USERPROFILE%\.emerus\emerus.db` |
 | Deadlines (optional feature) | Only if you turn the deadline tracker on and add some. Title, due time, and which alerts were sent | same file |
+| Daily checklist | Only if you add tasks. Their names, when you added them, and for each day which ones you did and when. Removed tasks and past days stay until you delete the checklist on the Privacy page | same file |
 | Settings | Yes, including which optional features and desktop widgets are on, widget positions, and the date of the last daily brief | same file |
 | Calendar link (optional) | Only if you link one. Its secret address, encrypted by Windows. Your events are never written to disk | same file |
 | Gmail link (optional) | Only if you link one. Your address, and the app password encrypted by Windows | same file |
@@ -156,12 +157,12 @@ The calendar and email follow these rules, and anything added later must too:
 
 ## What Emerus is allowed to do
 
-The complete list is in `emerus/assistant/actions.py`: create, list and delete reminders, add, list and delete deadlines, read calendar events, the daily brief, open an approved app, click, type, scroll and read in apps you allowed (optional), turn do not disturb on or off, start dictation, sort or move loose files and put them back, play, pause, resume, stop and skip music, change volume, pause listening, tell the time, and help. Each request is checked in code before anything happens:
+The complete list is in `emerus/assistant/actions.py`: create, list and delete reminders, add, list and delete deadlines, add, read, check off, rename and remove daily tasks, read calendar events, the daily brief, open an approved app, click, type, scroll and read in apps you allowed (optional), turn do not disturb on or off, start dictation, sort or move loose files and put them back, play, pause, resume, stop and skip music, change volume, pause listening, tell the time, and help. Each request is checked in code before anything happens:
 
 - The action name must be on the list. Unknown arguments are dropped.
 - Text is cleaned and length-limited.
 - **Dates and times are never taken from the language model.** Emerus re-reads the time words from what you actually said and parses them with deterministic code. If the time is missing, ambiguous (no AM/PM), or in the past, it asks you.
-- Deleting reminders or deadlines always needs a spoken or typed "yes" (or a confirmation click in the window).
+- Deleting reminders or deadlines, or removing a daily task by voice, always needs a spoken or typed "yes" (or a confirmation click in the window).
 - The model's output is constrained to a JSON form, and treated as a suggestion only.
 
 There is no code path that runs shell commands, scripts, or model-generated code, opens arbitrary files, or browses the web.

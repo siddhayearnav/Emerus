@@ -75,6 +75,7 @@ def controls_css(font: str) -> str:
     QLabel#h1 {{ font-size: 24px; font-weight: 600; }}
     QLabel#h2 {{ font-size: 16px; font-weight: 600; }}
     QLabel#label {{ font-size: 14px; font-weight: 600; }}
+    QLabel#task[done="true"] {{ color: {SECONDARY}; text-decoration: line-through; }}
     QLabel#body {{ font-size: 14px; }}
     QLabel#muted {{ font-size: 14px; color: {SECONDARY}; }}
     QLabel#caption {{ font-size: 12px; color: {SECONDARY}; }}
@@ -142,6 +143,8 @@ def controls_css(font: str) -> str:
     QCheckBox::indicator:focus {{ border-color: {FOCUS}; }}
     QCheckBox:disabled {{ color: {DISABLED}; }}
     QCheckBox::indicator:checked:disabled {{ background: {DISABLED}; border-color: {DISABLED}; }}
+    QProgressBar {{ background: {CONTROL}; border: none; border-radius: 4px; min-height: 8px; max-height: 8px; }}
+    QProgressBar::chunk {{ background: {TEXT}; border-radius: 4px; }}
     QScrollBar:vertical {{ width: 10px; background: transparent; }}
     QScrollBar::handle:vertical {{ background: {PRESSED}; border-radius: 3px; min-height: 32px; margin: 2px; }}
     QScrollBar::handle:vertical:hover {{ background: {STRONG_BORDER}; }}

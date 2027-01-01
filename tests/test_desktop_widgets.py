@@ -8,7 +8,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6.QtWidgets")
 
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QCheckBox, QLabel
 
 from emerus.storage.db import Database
 from emerus.storage.settings import Settings
@@ -75,3 +75,68 @@ def test_headers_have_no_icon(make):
         w, _seen = make(key)
         top = w.frame.layout().itemAt(0).layout()
         assert [top.itemAt(i).widget() for i in range(top.count())] == [w.title, w.close_button]
+
+
+# ---------------------------------------------------------------- the checklist in the shark's mouth
+@pytest.fixture
+def jaws(make, monkeypatch):
+    def build():
+        told = []
+        w = dw.JawsWidget("checklist", make.settings, make.db, lambda _k: None, on_toggle=lambda: told.append(1))
+        w.refresh()
+        w.told = told
+        return w
+    build.db = make.db
+    return build
+
+
+def food(w):
+    return [b.text() for b in w.frame.findChildren(QCheckBox)]
+
+
+def eat(w, i=0):
+    w.frame.findChildren(QCheckBox)[i].click()
+
+
+def test_a_checked_task_gets_eaten_and_the_mouth_closes(jaws):
+    for n in ("Gym", "Read", "Bread & milk"):
+        jaws.db.add_checklist_task(n)
+    w = jaws()
+    tall = w.height()
+    assert food(w) == ["Gym", "Read", "Bread && milk"] and w.frame.count == "0/3"
+    eat(w)
+    assert w.frame.count == "1/3" and w.told == [1] and jaws.db.checklist(NOW.date())[0].done
+    w.refresh()
+    assert len(food(w)) == 3  # still there for a moment
+    w._chew.timeout.emit()
+    assert food(w) == ["Read", "Bread && milk"] and w.height() == tall - w.ROW
+    eat(w), eat(w, 1), w._chew.timeout.emit()
+    assert not w.frame.open and "3/3" in w.frame.note and food(w) == []
+    assert not w.grab().isNull()
+
+
+def test_a_wrong_click_can_be_undone(jaws):
+    jaws.db.add_checklist_task("Gym")
+    w = jaws()
+    eat(w), eat(w), w._chew.timeout.emit()
+    assert food(w) == ["Gym"] and w.frame.open and not jaws.db.checklist(NOW.date())[0].done
+
+
+def test_no_tasks_and_too_many(jaws):
+    w = jaws()
+    assert w.frame.open and any("hungry" in x.text() for x in w.frame.findChildren(QLabel))
+    for i in range(9):
+        jaws.db.add_checklist_task(f"Task {i} " + "with a long name " * 5)
+    w.refresh()
+    assert len(food(w)) == w.ROWS and all(t.endswith("…") for t in food(w))
+    assert any(x.text() == "3 more" for x in w.frame.findChildren(QLabel))
+
+
+def test_tomorrow_it_is_hungry_again(jaws, monkeypatch):
+    jaws.db.add_checklist_task("Gym")
+    w = jaws()
+    eat(w), w._chew.timeout.emit()
+    assert not w.frame.open
+    monkeypatch.setattr(dw, "now_local", lambda: NOW + timedelta(days=1))
+    w.refresh()
+    assert w.frame.open and food(w) == ["Gym"]

@@ -24,7 +24,7 @@ from emerus import screen_sound
 from emerus.assistant import rules
 from emerus.assistant import apps as applist
 from emerus.assistant.artists import key, sound
-from emerus.assistant import capture, closeapp, dictation, dogs, features, filesearch, mend, myphrases, people, pomodoro, recurrence, routines, slang, tidy, wordings
+from emerus.assistant import capture, checklist, closeapp, dictation, dogs, features, filesearch, mend, myphrases, people, pomodoro, recurrence, routines, slang, tidy, wordings
 from emerus.assistant.actions import Intent, ValidationError, validate
 from emerus.assistant.llm import LLMUnavailable, OllamaClient
 from emerus.assistant.understand import ACT_AT, ASK_AT, QUESTIONS, Understanding, intent_for
@@ -48,7 +48,7 @@ MAX_FOLLOWUPS = 3
 
 HELP_TEXT = (
     "I can set reminders, including repeating ones like every weekday at 8, tell you what reminders you have, "
-    "move or cancel the one you just made, and play, pause, skip or stop music from your music folder. "
+    "move or cancel the one you just made, keep your daily checklist, and play, pause, skip or stop music from your music folder. "
     "Turn on more in the Emerus window under Features, like Pomodoro, routines and file search. "
     "For example, say: remind me to call Maya tomorrow at 9 AM."
 )
@@ -87,14 +87,14 @@ class Pending:
 
 # Requests that say too little without this argument: "remind me to call mom" may go on with a time.
 _NEEDS = {"create_reminder": "when_text", "add_deadline": "when_text", "followup_move": "when_text", "chat": "reply",
-          "run_routine": "name", "find_files": "query"}
+          "run_routine": "name", "find_files": "query", "checklist_add": "title"}
 # "No, I said lock in": the right words for what Emerus just got wrong.
 _CORRECTION = re.compile(r"^\W*(?:(?:no|nope|nah|not that|wait|sorry)\W+)*(?:what )?i (?:said|meant|mean)(?: was)?(?: to)?\W+(?P<right>.+)$", re.I)
 _FORGET_WORDS = re.compile(r"forget (?:what|everything|all|the words|the phrases|all the words)(?: that)? you(?:'ve| have)? (?:learned|learnt)(?: from me)?", re.I)
 # Misheard words may be remembered for these only: they carry no words of yours, and nothing is deleted, closed or moved.
 _LEARNABLE = {"lockin_on", "lockin_off", "dnd_on", "dnd_off", "pomodoro_start", "pomodoro_stop", "pomodoro_skip", "pomodoro_status", "focus_report",
               "music_pause", "music_resume", "music_stop", "music_next", "music_previous", "music_volume", "island_hide", "island_show",
-              "list_reminders", "list_deadlines", "calendar_list", "daily_brief", "get_time", "screenshot", "start_dictation", "pause_listening", "snooze"}
+              "list_reminders", "list_deadlines", "calendar_list", "checklist_read", "daily_brief", "get_time", "screenshot", "start_dictation", "pause_listening", "snooze"}
 MAX_LEARNED = 40
 MISSED_TTL = timedelta(minutes=1)
 # What "no, I meant ..." may change right after you asked for it. Nothing here sends, deletes or closes anything.
@@ -148,6 +148,7 @@ class Engine(ControlMixin, ComposeMixin):
         self.understanding.locked_in = lambda: features.lockin_active(self.setting, self.clock())
         self.recording = self.understanding.recording = recording
         self.understanding.recorded = recorded
+        self.understanding.on_checklist = self._names_task
         self.people = people.People()
         self.spotify = spotify
         self.closer = closer
@@ -363,6 +364,8 @@ class Engine(ControlMixin, ComposeMixin):
         if len(steps) == 1 and steps[0].action == "close_app":  # not "get out of here"
             name = steps[0].args.get("name", "")
             return self.understanding.is_app(name) or self.closer is not None and self.closer.supported and self.closer.is_open(name)
+        if len(steps) == 1 and steps[0].action.startswith("checklist_") and not steps[0].args.get("sure"):  # "uncheck that box over there"
+            return bool(checklist.find(steps[0].args.get("target", ""), self.db.checklist(self.clock().date())))
         if len(steps) == 1 and steps[0].action == "move_item" and not steps[0].args.get("sure"):  # "move the table to five"
             return bool(self._items_called(steps[0].args.get("target", ""), "", self.clock()))
         if len(steps) == 1 and steps[0].action == "followup_move" and "shift_minutes" not in steps[0].args \
@@ -742,6 +745,87 @@ class Engine(ControlMixin, ComposeMixin):
                              f"Delete the deadline for {d.title}, {describe(d.due_at, now)}? Say yes to confirm.")
         listing = "; ".join(f"{i + 1}: {d.title}, {describe(d.due_at, now)}" for i, d in enumerate(matches[:5]))
         return self._ask(Pending(intent, "choose_delete", options=matches[:5]), f"I found several. Which one? {listing}.")
+
+    # ------------------------------------------------------- daily checklist
+    def _names_task(self, target: str, surely: bool = False) -> bool:
+        """"Mark gym as done" can also be about a deadline. It's about the checklist if there is such a task, or no deadline tracker."""
+        tasks = self.db.checklist(self.clock().date())
+        return bool(checklist.find(target, tasks)) or not surely and bool(tasks) and not self.setting("feature_deadlines")
+
+    def _do_checklist_add(self, intent: Intent, now: datetime) -> Reply:
+        title = intent.args.get("title", "")
+        if not title:
+            return self._ask(Pending(intent, "checklist_title"), "What should I add to your checklist?")
+        if self.db.add_checklist_task(title) is None:
+            return Reply(f"{title} is already on your checklist.")
+        return Reply(f"Added {title} to your checklist.")
+
+    def _do_checklist_read(self, intent: Intent, now: datetime) -> Reply:
+        tasks = self.db.checklist(now.date())
+        if not tasks:
+            return Reply("Your checklist is empty. Say: add a task to my checklist.")
+        n, total, _ = checklist.progress(tasks)
+        left = [t.title for t in tasks if not t.done]
+        if not left:
+            return Reply(f"You've done everything on your checklist today, {n} of {total}.")
+        if intent.args.get("what") == "done":
+            return Reply(f"You've completed {n} of {total} tasks today.")
+        names = "; ".join(left[:8]) + (f", and {len(left) - 8} more" if len(left) > 8 else "") + "."
+        if intent.args.get("what") == "left":
+            return Reply(f"You have {len(left)} task{'' if len(left) == 1 else 's'} left: {names}")
+        return Reply(f"You've completed {n} of {total} tasks today. Still to do: {names}")
+
+    def _checklist_task(self, intent: Intent, now: datetime) -> Reply:
+        """Finds the task you named, and asks which one if several fit."""
+        tasks, target = self.db.checklist(now.date()), intent.args.get("target", "")
+        if not tasks:
+            return Reply("Your checklist is empty. Say: add a task to my checklist.")
+        found = checklist.find(target, tasks)
+        if not found:
+            return Reply(f"I couldn't find {target} on your checklist.")
+        if len(found) == 1:
+            return self._this_task(found[0], intent, now)
+        listing = "; ".join(f"{i + 1}: {t.title}" for i, t in enumerate(found[:5]))
+        return self._ask(Pending(intent, "checklist_which", options=found[:5]), f"I found several. Which one? {listing}.")
+
+    _do_checklist_mark = _do_checklist_remove = _do_checklist_rename = _checklist_task
+
+    def _this_task(self, task, intent: Intent, now: datetime) -> Reply:
+        if intent.action == "checklist_remove":
+            return self._ask(Pending(intent, "confirm_delete", options=[task]), f"Remove {task.title} from your checklist? Say yes to confirm.")
+        self._pending = None
+        if intent.action == "checklist_rename":
+            title = intent.args["title"]
+            if not self.db.rename_checklist_task(task.id, title):
+                return Reply(f"{title} is already on your checklist.")
+            return Reply(f"Renamed {task.title} to {title}.")
+        on = not intent.args.get("off")
+        if task.done == on:
+            return Reply(f"{task.title} is already checked off. To undo it, say: mark {task.title} as not done." if on else f"{task.title} is already unchecked.")
+        self.db.set_checklist_done(task.id, now.date(), on)
+        if not on:
+            return Reply(f"Unchecked {task.title}.")
+        left = sum(not t.done for t in self.db.checklist(now.date()))
+        return Reply(f"Checked off {task.title}. " + (f"{left} left." if left else "That's everything for today!"))
+
+    def _continue_checklist(self, p: Pending, text: str, norm: str, now: datetime) -> Reply:
+        if (new := rules.match(text)) is not None and (p.missing == "checklist_which" or new.action.startswith("checklist_")):
+            self._pending = None
+            return self._new_request(text, now)
+        if p.missing == "checklist_title":  # anything else is the task, "play guitar" too
+            self._pending = None
+            return self._dispatch(validate(Intent(p.intent.action, {**p.intent.args, "title": checklist.tidy_title(norm)})), now)
+        m = re.fullmatch(rf"(?:(?:the|number|task)\s+)*(\d|{'|'.join(NUM_WORDS)})(?:\s+one)?", norm.lower())
+        i = (int(m[1]) if m[1].isdigit() else NUM_WORDS[m[1]]) if m else 0
+        i = len(p.options) if i == -1 else i
+        found = [p.options[i - 1]] if 1 <= i <= len(p.options) else checklist.find(norm, p.options)
+        if len(found) == 1:
+            return self._this_task(found[0], p.intent, now)
+        p.tries += 1
+        if p.tries > MAX_FOLLOWUPS:
+            self._pending = None
+            return Reply("Sorry, I still couldn't work that out, so I didn't change anything.")
+        return self._ask(p, f"Please say a number from 1 to {len(p.options)}, or say cancel.")
 
     # ------------------------------------------------- daily brief (optional)
     def _do_daily_brief(self, intent: Intent, now: datetime) -> Reply:
@@ -1642,12 +1726,16 @@ class Engine(ControlMixin, ComposeMixin):
             self._pending = None
             self.set_setting("message_apps", sorted({*(self.setting("message_apps") or []), p.intent.args["app"]}))
             return self._dispatch(p.intent, now)
+        if p.missing == "checklist_title" and not re.match(r"(?:cancel|never ?mind|forget it)\b", norm, re.I) and not rules.CANCEL_WORDS.fullmatch(norm):
+            return self._continue_checklist(p, text, norm, now)  # "no sugar" is a task, "no" isn't
         if rules.CANCEL_WORDS.match(norm) and p.missing != "confirm_delete":
             self._pending = None
             return Reply("Okay, cancelled.")
 
         if p.missing.startswith("routine_"):
             return self._continue_routine(p, text, norm, now)
+        if p.missing == "checklist_which":
+            return self._continue_checklist(p, text, norm, now)
 
         if p.missing == "choose_move":
             m = re.search(r"\b(\d|one|two|three|four|five|first|second|third|fourth|fifth|last)\b", norm.lower())
@@ -1747,6 +1835,9 @@ class Engine(ControlMixin, ComposeMixin):
         if p.missing == "confirm_delete":
             self._pending = None
             if rules.said_yes(norm):
+                if p.intent.action == "checklist_remove":
+                    self.db.remove_checklist_task(p.options[0].id)
+                    return Reply(f"Removed {p.options[0].title} from your checklist.")
                 if p.intent.action == "delete_deadline":
                     n = sum(1 for d in p.options if self.db.delete_deadline(d.id))
                     return Reply("Deleted." if n == 1 else f"Deleted {n} deadlines.")

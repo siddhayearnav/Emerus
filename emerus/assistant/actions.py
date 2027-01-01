@@ -57,6 +57,11 @@ ALLOWED_ACTIONS: dict[str, set[str]] = {
     "add_deadline": {"title", "when_text"},
     "list_deadlines": {"range"},
     "delete_deadline": {"target"},
+    "checklist_add": {"title", "sure"},
+    "checklist_mark": {"target", "off", "sure"},  # off: uncheck it. sure: you named the checklist
+    "checklist_rename": {"target", "title", "sure"},
+    "checklist_remove": {"target", "sure"},  # asks first
+    "checklist_read": {"what", "sure"},  # "left", "done" or "all"
     "daily_brief": set(),
     "calendar_list": {"range", "when_text"},  # needs a linked calendar
     "calendar_add": set(),  # only explains that Emerus can't: the link is read only
@@ -189,7 +194,7 @@ def validate(intent: Intent) -> Intent:
         raise ValidationError("arguments must be an object")
     if intent.action.startswith("screen_") and intent.source != "rules":
         raise ValidationError("only your own words can use other apps")
-    if (intent.action in OWN_WORDS or intent.action.startswith("record_")) and intent.source != "rules":
+    if (intent.action in OWN_WORDS or intent.action.startswith(("record_", "checklist_"))) and intent.source != "rules":
         raise ValidationError("only your own words can do that")
     allowed = ALLOWED_ACTIONS[intent.action]
     args: dict[str, Any] = {}
@@ -255,6 +260,10 @@ def validate(intent: Intent) -> Intent:
             args["title"] = clean_text(args["title"], MAX_REMINDER_CHARS)
         if "when_text" in args:
             args["when_text"] = clean_text(args["when_text"], 100)
+    elif a.startswith("checklist_"):
+        for key in ("title", "target"):
+            if key in args:
+                args[key] = clean_text(args[key], MAX_REMINDER_CHARS)
     elif a == "calendar_list":
         if "when_text" in args:
             args["when_text"] = clean_text(args["when_text"], 100)

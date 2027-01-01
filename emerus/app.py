@@ -706,6 +706,7 @@ def main(argv: list[str] | None = None) -> int:
         push_to_talk=pipeline.push_to_talk,
         settings_saved=settings_saved,
         widgets_changed=lambda: (widgets.sync(), sync_services()),
+        checklist_changed=widgets.refresh,
         open_dictation=open_pad,
         dnd_changed=refresh_tray,
         outline_changed=lambda c: apply_outline(c),

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from emerus.assistant import tidy
+from emerus.assistant import checklist, tidy
 from emerus.assistant.actions import Intent
 from emerus.assistant.recurrence import REPEAT_RE
 from emerus.assistant.timeparse import WHEN_RE, strip_when
@@ -340,6 +340,10 @@ def _match(t: str) -> Optional[Intent]:
     if not low:
         return None
 
+    # ---- the daily checklist, when it's named ("mark gym as done" needs to know your tasks, see understand.py)
+    c = checklist.match(t)
+    if c is not None and c.args.get("sure"):
+        return c
     # ---- sorting and moving files
     f = tidy.match(t)
     if f is not None:
