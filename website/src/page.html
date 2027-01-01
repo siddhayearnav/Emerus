@@ -24,7 +24,7 @@ a{color:inherit}a:hover{color:inherit;text-decoration-thickness:3px}
 .g::before{content:"";position:absolute;inset:0 -8% auto;height:54px;border-radius:0 0 50% 50%/0 0 24px 24px;background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,.07));pointer-events:none}
 .g>*{position:relative}
 @media(max-width:1000px){.stage{grid-template-columns:minmax(0,1fr)!important;gap:28px!important}.stage>.l{order:1;padding:0!important}.stage>.r{display:none!important}.stage>.m{order:2;justify-self:center}.l>.g+.g{display:none}.stage .g{transform:none!important;margin:0!important}.stage .face img{width:min(400px,90vw)!important;height:auto!important}.stage .m{height:min(350px,78vw)!important}}
-.jaws{width:384px;max-width:100%;margin:0 auto;color:#fff}
+.jaws{position:relative;width:384px;max-width:100%;margin:0 auto;color:#fff}
 .jh{position:relative;height:192px;overflow:hidden}
 .jh img{display:block;width:384px;height:384px;margin:-36px 0 0 calc(50% - 192px)}
 .jh span{position:absolute;left:50%;top:102px;transform:translateX(-50%);font-size:24px;font-weight:700;line-height:1}
@@ -40,6 +40,15 @@ a{color:inherit}a:hover{color:inherit;text-decoration-thickness:3px}
 .jaws.full .jb,.jaws.full .jh span{display:none}
 .jaws.full .jh{height:330px}
 .jaws.full .jd{display:block}
+.jaws.chomp .jb{position:relative;box-sizing:border-box}
+.jaws.chomp label{pointer-events:none}
+.jaws.chomp.bit #jaws-list{opacity:0}
+.jaws.chomp .jt:last-child{position:absolute;bottom:0;left:50%;margin-left:-180px}
+.jaws.snap{transform-origin:50% 348px}
+.jaws.snap .jd{animation:jd .35s .45s ease-out both}
+@keyframes jd{from{opacity:0;transform:translateY(12px)}}
+#crumbs{position:absolute;left:50%;top:-84px;width:450px;height:630px;margin-left:-225px;pointer-events:none}
+#checklist{overflow:hidden;overflow:clip}
 #jaws-again{font:600 18px Inter,system-ui,sans-serif;min-height:44px;padding:0 22px;border:3px solid #07040d;background:none;color:#07040d;cursor:pointer}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 @media(max-width:900px){.feed{grid-template-columns:minmax(0,1fr)!important}.links{display:none!important}.row{grid-template-columns:minmax(0,1fr)!important}}
@@ -122,6 +131,7 @@ a{color:inherit}a:hover{color:inherit;text-decoration-thickness:3px}
 <svg class="jt" aria-hidden="true" width="360" height="42" style="transform: scaleY(-1)"><defs><pattern id="jt2" width="12" height="7" patternUnits="userSpaceOnUse" patternTransform="scale(6)" shape-rendering="crispEdges"><path fill="#f3eaff" d="M0 0H4V1H0ZM0 1H4V2H0ZM0 2H4V3H0ZM1 3H4V4H1ZM1 4H3V5H1ZM1 5H3V6H1ZM2 6H3V7H2ZM6 0H10V1H6ZM6 1H10V2H6ZM7 2H10V3H7ZM7 3H9V4H7ZM8 4H9V5H8Z"></path><path fill="#b48cff" d="M4 0H5V1H4ZM4 1H5V2H4ZM4 2H5V3H4ZM4 3H5V4H4ZM3 4H4V5H3ZM3 5H4V6H3ZM3 6H4V7H3ZM10 0H11V1H10ZM10 1H11V2H10ZM10 2H11V3H10ZM9 3H10V4H9ZM9 4H10V5H9Z"></path></pattern></defs><rect width="360" height="42" fill="url(#jt2)"></rect></svg>
 </div>
 <p class="jd">4/4. Nothing left to eat.</p>
+<canvas id="crumbs" aria-hidden="true" hidden></canvas>
 </div>
 <p id="jaws-say" role="status" class="sr"></p>
 <p style="margin: 22px 0 0; text-align: center; font-weight: 600; min-height: 44px"><span id="jaws-tip">Go on, tick one</span><button type="button" id="jaws-again" hidden>Feed it again</button></p>
