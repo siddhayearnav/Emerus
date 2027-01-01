@@ -1,7 +1,7 @@
 """Turns page.html into the static site in ../site, which Vercel serves.
 
-python3 build.py                                      no download link, buttons say "Coming soon"
-python3 build.py --url https://... --download https://...
+python3 build.py                                      preview, no download link yet
+python3 build.py --url https://... --download https://...   for launch
 """
 import argparse, json, pathlib, re, shutil
 a = argparse.ArgumentParser()
@@ -77,7 +77,7 @@ out.mkdir()
 shutil.copy(here / 'main.js', out)
 for d in ('img', 'fonts'):
     shutil.copytree(here / d, out / d)
-csp = "default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+csp = "default-src 'none'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 cfg = {'$schema': 'https://openapi.vercel.sh/vercel.json', 'headers': [
     {'source': '/(.*)', 'headers': [
         {'key': 'Content-Security-Policy', 'value': csp},
