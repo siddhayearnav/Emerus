@@ -292,6 +292,7 @@ class JawsWidget(DesktopWidget):
         super().__init__(*args)
         self.on_toggle = on_toggle
         self._chewing: set[int] = set()
+        self._had_food = False
         self._chew = QTimer(self)
         self._chew.setSingleShot(True)
         self._chew.setInterval(self.CHEW)
@@ -321,7 +322,14 @@ class JawsWidget(DesktopWidget):
         clear_layout(self.body)
         tasks = self._count()
         food = [t for t in tasks if not t.done or t.id in self._chewing]
-        self.frame.open = bool(food) or not tasks
+        hungry = bool(food) or not tasks
+        finished = self._had_food and not hungry and self.isVisible()
+        self._had_food = bool(food)
+        self.frame.open = hungry
+        if hungry:
+            self.frame.stop()
+        elif finished:
+            self.frame.play()
         if self.frame.open:
             self.body.addSpacing(LIP + GUMS - 8 - self.close_button.sizeHint().height())
             for t in food[:self.ROWS]:

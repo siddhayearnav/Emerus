@@ -140,3 +140,63 @@ def test_tomorrow_it_is_hungry_again(jaws, monkeypatch):
     monkeypatch.setattr(dw, "now_local", lambda: NOW + timedelta(days=1))
     w.refresh()
     assert w.frame.open and food(w) == ["Gym"]
+
+
+def finish(w):
+    for i in range(len(food(w))):
+        eat(w, i)
+    w._chew.timeout.emit()
+
+
+def test_the_last_task_makes_it_chomp(jaws, monkeypatch):
+    monkeypatch.setattr("emerus.ui.jaws.animations_on", lambda: True)
+    jaws.db.add_checklist_task("Gym")
+    jaws.db.add_checklist_task("Read")
+    w = jaws()
+    w.show()
+    eat(w), w._chew.timeout.emit()
+    assert w.frame.at is None  # one left, so no show yet
+    eat(w), w._chew.timeout.emit()
+    assert w.frame.at is not None and w.height() == w.frame.height()
+    size, pictures = w.size(), set()
+    for ms in range(0, w.frame.chomp.duration(), 150):
+        w.frame.chomp.setCurrentTime(ms)
+        pictures.add(bytes(w.grab().toImage().constBits()))
+        w.refresh()  # the timer that refreshes all widgets doesn't start it again
+        assert w.size() == size and w.frame.chomp.currentTime() == ms
+    assert len(pictures) > 10
+    w.frame.chomp.setCurrentTime(w.frame.chomp.duration())
+    assert w.frame.at is None
+    w.refresh()
+    assert w.frame.at is None  # once
+
+
+def test_no_chomp_when_nothing_was_just_finished(jaws, monkeypatch):
+    monkeypatch.setattr("emerus.ui.jaws.animations_on", lambda: True)
+    task = jaws.db.add_checklist_task("Gym")
+    jaws.db.set_checklist_done(task.id, NOW.date(), True)
+    w = jaws()
+    w.show()
+    w.refresh()
+    assert not w.frame.open and w.frame.at is None  # Emerus was just started
+    jaws.db.set_checklist_done(task.id, NOW.date(), False)
+    w.refresh()
+    jaws.db.set_checklist_done(task.id, NOW.date(), True)  # by voice
+    w.refresh()
+    assert w.frame.at is not None
+    jaws.db.set_checklist_done(task.id, NOW.date(), False)
+    w.refresh()
+    assert w.frame.open and w.frame.at is None  # unchecked halfway
+    w.hide()
+    jaws.db.set_checklist_done(task.id, NOW.date(), True)
+    w.refresh()
+    assert w.frame.at is None
+
+
+def test_no_chomp_if_windows_animations_are_off(jaws, monkeypatch):
+    monkeypatch.setattr("emerus.ui.jaws.animations_on", lambda: False)
+    jaws.db.add_checklist_task("Gym")
+    w = jaws()
+    w.show()
+    finish(w)
+    assert not w.frame.open and w.frame.at is None
