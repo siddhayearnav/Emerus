@@ -54,6 +54,7 @@ class JawsFrame(PianoFrame):
     def __init__(self, radius: float):
         super().__init__(radius)
         self.open = True
+        self.solid = False  # the gaps around the shark catch the mouse too
         self.count = ""
         self.note = ""
         self.at: float | None = None  # seconds into the chomp, None when it isn't playing
@@ -113,6 +114,9 @@ class JawsFrame(PianoFrame):
     def paintEvent(self, _e):  # noqa: N802
         p = QPainter(self)
         w, h = self.width(), self.height()
+        if self.solid:
+            # Windows sends the mouse through wherever a window is fully see-through. This can't be seen, but it isn't that.
+            p.fillRect(self.rect(), QColor(0, 0, 0, 1))
         mouth = h - LIP if self.open else 0.0
         note = 1.0
         p.save()

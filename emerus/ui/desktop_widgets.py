@@ -6,6 +6,8 @@
 - Deadlines: what's due soon, led by the time left (needs the deadline tracker).
 - Checklist: what's left of today's checklist, in the shark's mouth. Click a task to check it off.
 
+Right-click one to change what's in it (see widget_editor.py).
+
 Each one is off until you switch it on in Emerus > Features. They sit below
 other windows, can be dragged anywhere, and remember their position. Near a screen
 edge they line up by themselves: stacked on the left and right, side by side at the
@@ -32,6 +34,7 @@ from emerus.ui.glass import SOFT, PianoFrame, glass_css
 from emerus.ui.glass_icons import set_glass_icon
 from emerus.ui.jaws import ART, GUMS, LIP, NOTE, PX, TOP, JawsFrame
 from emerus.ui.theme import apply_css, TEXT, controls_css, load_fonts
+from emerus.ui.widget_editor import DEADLINE, REMINDER, TASK, WidgetEditor
 from emerus.ui.widgets import clear_layout, divider, icon_button, set_property, set_tip, text
 
 WIDGETS = {
@@ -106,13 +109,15 @@ class DesktopWidget(QWidget):
     FRAME = PianoFrame
 
     def __init__(self, key: str, settings: Settings, db: Database, on_close: Callable[[str], None],
-                 on_drop: Callable[[str], None] = lambda _key: None):
+                 on_drop: Callable[[str], None] = lambda _key: None,
+                 on_edit: Callable[[str, tuple[str, int] | None], None] = lambda _key, _item: None):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnBottomHint)
         self.key = key
         self.s = settings
         self.db = db
         self.on_close = on_close
         self.on_drop = on_drop
+        self.on_edit = on_edit
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setWindowTitle(f"Emerus {WIDGETS[key][0]}")
@@ -161,6 +166,18 @@ class DesktopWidget(QWidget):
         self.close_button.hide()
         super().leaveEvent(e)
 
+    def contextMenuEvent(self, e):  # noqa: N802
+        self.on_edit(self.key, self._item_at(e.globalPos()))
+
+    def _item_at(self, at: QPoint) -> tuple[str, int] | None:
+        """What's on the line you clicked, as (kind, id)."""
+        y = self.frame.mapFromGlobal(at).y()
+        for w in self.frame.findChildren(QWidget):
+            item = w.property("item")
+            if item and w.geometry().top() - 4 <= y <= w.geometry().bottom() + 4:
+                return item[0], item[1]
+        return None
+
     # ------------------------------------------------------------ content
     def _line(self, value: str, kind: str, width: int) -> QLabel:
         shown = fit(value, width, 12 if kind == "caption" else 14)
@@ -171,7 +188,8 @@ class DesktopWidget(QWidget):
             set_tip(lbl, value)
         return lbl
 
-    def _row(self, lead: str, title: str, sub: str = "", first: bool = False, big: bool = False) -> None:
+    def _row(self, lead: str, title: str, sub: str = "", first: bool = False, big: bool = False,
+             item: tuple[str, int] | None = None) -> None:
         """The time on the left, what it's for on the right. The next thing up is white."""
         h = QHBoxLayout()
         h.setContentsMargins(0, 4, 0, 4)
@@ -184,9 +202,11 @@ class DesktopWidget(QWidget):
         col = QVBoxLayout()
         col.setSpacing(0)
         width = self.WIDTH - 34 - lead_width - 10
-        col.addWidget(self._line(title, "body", width))
-        if sub:
-            col.addWidget(self._line(sub, "caption", width))
+        for value, kind in ((title, "body"), (sub, "caption")):
+            if value:
+                line = self._line(value, kind, width)
+                line.setProperty("item", item)
+                col.addWidget(line)
         h.addLayout(col, 1)
         self.body.addLayout(h)
 
@@ -195,9 +215,9 @@ class DesktopWidget(QWidget):
         self.title.setText(now.strftime("%A"))
         self.body.addWidget(text(f"{now.day} {now.strftime('%b')}", "date"))
         week = now + timedelta(days=7)
-        items = [(r.due_at, r.text, False) for r in self.db.pending_reminders() if r.due_at < week]
+        items = [(r.due_at, r.text, (REMINDER, r.id)) for r in self.db.pending_reminders() if r.due_at < week]
         if self.s.get("feature_deadlines"):
-            items += [(d.due_at, d.title, True) for d in self.db.pending_deadlines() if d.due_at < week]
+            items += [(d.due_at, d.title, (DEADLINE, d.id)) for d in self.db.pending_deadlines() if d.due_at < week]
         items.sort(key=lambda i: i[0])
         today = [i for i in items if i[0].date() <= now.date()]
         later = [i for i in items if i[0].date() > now.date()]
@@ -208,11 +228,12 @@ class DesktopWidget(QWidget):
                 continue
             self.body.addSpacing(4)
             self.body.addWidget(divider())
-            for at, name, deadline in group[:most]:
+            for at, name, item in group[:most]:
+                deadline = item[0] == DEADLINE
                 sub = clock(at) if group is later else (f"{left(at, now)} left" if deadline else "")
                 if deadline:
                     sub = f"Deadline, {sub}"
-                self._row(when(at, now), name, sub, first=(at, name, deadline) == items[0])
+                self._row(when(at, now), name, sub, first=item == items[0][2], item=item)
             if len(group) > most:
                 self._empty(f"{len(group) - most} more")
 
@@ -226,14 +247,14 @@ class DesktopWidget(QWidget):
             items = self.db.pending_reminders()[:4]
             for i, r in enumerate(items):
                 sub = clock(r.due_at) if r.due_at.date() != now.date() else ""
-                self._row(when(r.due_at, now), r.text, sub, first=not i)
+                self._row(when(r.due_at, now), r.text, sub, first=not i, item=(REMINDER, r.id))
             if not items:
                 self._empty("No upcoming reminders.")
         elif self.key == "deadlines":
             items = self.db.pending_deadlines()[:4]
             for i, d in enumerate(items):
                 due = describe(d.due_at, now)
-                self._row(left(d.due_at, now), d.title, due[0].upper() + due[1:], first=not i, big=True)
+                self._row(left(d.due_at, now), d.title, due[0].upper() + due[1:], first=not i, big=True, item=(DEADLINE, d.id))
             if not items:
                 self._empty("Nothing due. Nice.")
         else:  # today
@@ -303,6 +324,18 @@ class JawsWidget(DesktopWidget):
         self.frame.layout().setSpacing(0)
         self.body.setSpacing(0)
 
+    # The shark has see-through gaps, one of them right before the X. They catch the mouse while it's here,
+    # so the X doesn't vanish on the way to it.
+    def enterEvent(self, e):  # noqa: N802
+        self.frame.solid = True
+        self.frame.update()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):  # noqa: N802
+        self.frame.solid = False
+        self.frame.update()
+        super().leaveEvent(e)
+
     def _toggle(self, tid: int, on: bool) -> None:
         self.db.set_checklist_done(tid, now_local().date(), on)
         self._chewing.add(tid)
@@ -339,6 +372,7 @@ class JawsWidget(DesktopWidget):
                 box.setCursor(Qt.PointingHandCursor)
                 box.setFixedHeight(self.ROW)
                 box.setChecked(t.done)
+                box.setProperty("item", (TASK, t.id))
                 if box.text().endswith("…"):
                     set_tip(box, t.title)
                 box.clicked.connect(lambda on, i=t.id: self._toggle(i, on))
@@ -363,6 +397,7 @@ class WidgetManager:
         self.on_change = on_change
         self.widgets: dict[str, DesktopWidget] = {}
         self.avoid: Callable[[], QRect | None] = lambda: None  # the music island's place
+        self.editor: WidgetEditor | None = None
         self._screens = dock.Screens(self.arrange)
         self.timer = QTimer()
         self.timer.timeout.connect(self.refresh)
@@ -377,6 +412,23 @@ class WidgetManager:
         self.sync()
         self.on_change()
 
+    def edit(self, key: str, item: tuple[str, int] | None = None) -> None:
+        """Open the editor for what's in this widget, instead of any that's open."""
+        if self.editor is not None:
+            self.editor.close()
+        w = self.widgets[key]
+        self.editor = editor = WidgetEditor(key, WIDGETS[key][0], self.s, self.db, self._edited)
+        editor.destroyed.connect(lambda: self._closed(editor))
+        editor.open_beside(QRect(w.spot, w.size()), item)
+
+    def _closed(self, editor: WidgetEditor) -> None:
+        if self.editor is editor:
+            self.editor = None
+
+    def _edited(self) -> None:
+        self.refresh()
+        self.on_change()
+
     def windows(self) -> list:
         return list(self.widgets.values())
 
@@ -387,7 +439,7 @@ class WidgetManager:
             w = self.widgets.get(key)
             if want:
                 if w is None:
-                    args = (key, self.s, self.db, self._close, self._dropped)
+                    args = (key, self.s, self.db, self._close, self._dropped, self.edit)
                     w = JawsWidget(*args, on_toggle=self.on_change, on_eaten=self.arrange) if key == "checklist" else DesktopWidget(*args)
                     self.widgets[key] = w
                 w.refresh()
@@ -449,5 +501,7 @@ class WidgetManager:
         self.arrange()
 
     def hide_all(self) -> None:
+        if self.editor is not None:
+            self.editor.close()
         for w in self.widgets.values():
             w.hide()

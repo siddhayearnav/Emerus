@@ -125,6 +125,8 @@ Turn these on in the Emerus window, under **Features**.
 
 Drag them anywhere and they remember the spot. Near a screen edge they line up by themselves, stacked on the left and right and side by side at the top and bottom, without covering each other or the music island. If a screen is unplugged or changes size, they move to where you can see them. Move the mouse over a widget to see its X, which hides it and turns its switch off.
 
+**Right-click a widget to edit what's in it**: change a name or a time, remove something, or add something new. It lists everything, also what the widget has no room for. Press Enter or **Save** to keep the changes, Esc to leave things as they were.
+
 ### Emails and messages by voice
 
 Switch it on in Emerus > Features > Emails and messages. Then say who it's for, and just talk. A small card in the corner shows the text. It never takes the keyboard, so you can go on typing in another window.

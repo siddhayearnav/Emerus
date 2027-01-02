@@ -255,6 +255,14 @@ class Database:
             )
         return self.get_reminder(rid)
 
+    def rename_reminder(self, rid: int, text: str) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE reminders SET text=? WHERE id=?", (text, rid))
+
+    def set_reminder_repeat(self, rid: int, rule: str) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE reminders SET repeat=? WHERE id=?", (rule, rid))
+
     def delete_reminder(self, rid: int) -> bool:
         with self._lock:
             cur = self._conn.execute("DELETE FROM reminders WHERE id=?", (rid,))
@@ -341,6 +349,10 @@ class Database:
             )
         return self.get_deadline(did)
 
+    def rename_deadline(self, did: int, title: str) -> None:
+        with self._lock:
+            self._conn.execute("UPDATE deadlines SET title=? WHERE id=?", (title, did))
+
     def delete_deadline(self, did: int) -> bool:
         with self._lock:
             cur = self._conn.execute("DELETE FROM deadlines WHERE id=?", (did,))
@@ -413,10 +425,13 @@ class Database:
             ).fetchall()
         return [ChecklistTask(r["id"], r["title"], bool(r["done"])) for r in rows]
 
-    def _checklist_has(self, title: str, but: int = 0) -> bool:
-        def same(t: str) -> str:
-            return " ".join(t.casefold().split()).strip(" .!?")
+    @staticmethod
+    def checklist_key(title: str) -> str:
+        """Two tasks with the same key count as the same task."""
+        return " ".join(title.casefold().split()).strip(" .!?")
 
+    def _checklist_has(self, title: str, but: int = 0) -> bool:
+        same = self.checklist_key
         rows = self._conn.execute("SELECT id, title FROM checklist_tasks WHERE is_active=1").fetchall()
         return any(same(r["title"]) == same(title) and r["id"] != but for r in rows)
 
@@ -434,6 +449,19 @@ class Database:
             if self._checklist_has(title, but=tid):
                 return False
             return self._conn.execute("UPDATE checklist_tasks SET title=? WHERE id=?", (title, tid)).rowcount > 0
+
+    def rename_checklist_tasks(self, titles: dict[int, str], removing: frozenset[int] = frozenset()) -> bool:
+        """All of them at once, so two can swap names. False, and nothing changed, if two would end up the same.
+        `removing` are about to be removed, so their names are free."""
+        if not titles:
+            return True
+        with self._lock:
+            rows = self._conn.execute("SELECT id, title FROM checklist_tasks WHERE is_active=1").fetchall()
+            after = [self.checklist_key(titles.get(r["id"], r["title"])) for r in rows if r["id"] not in removing]
+            if len(set(after)) < len(after):
+                return False
+            self._conn.executemany("UPDATE checklist_tasks SET title=? WHERE id=?", [(t, i) for i, t in titles.items()])
+        return True
 
     def remove_checklist_task(self, tid: int) -> bool:
         """Takes it off the list. The days it was done stay saved."""
