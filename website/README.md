@@ -8,7 +8,7 @@ The landing page at https://heyemerus.vercel.app.
 Build it from `src`:
 
 ```
-python3 build.py --url https://heyemerus.vercel.app --download https://github.com/siddhayearnav/Emerus/releases/download/v0.7.1/Emerus-Setup-0.7.1-with-barks.exe
+python3 build.py --url https://heyemerus.vercel.app --download https://github.com/siddhayearnav/Emerus/releases/download/v0.7.2/Emerus-Setup-0.7.2-with-barks.exe
 ```
 
 Without `--download`, the buttons say "Coming soon". The Download button goes to `/download`, which `site/vercel.json` sends to the setup file, so a new version only needs a new link.

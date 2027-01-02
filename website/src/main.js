@@ -152,3 +152,80 @@ again.addEventListener('click', () => {
   boxes[0].focus({ preventScroll: true });
 });
 reset();
+
+// The widget editor. Nothing changes in the widget until Save.
+const WHEN = ['Today, 6:00 PM', 'Today, 9:30 PM', 'Tomorrow, 7:00 AM', 'Tomorrow, 5:00 PM', 'Sunday, 10:00 AM', 'Sunday, 8:00 PM'];
+let saved = [['Call the bank', 0], ['Water the plants', 2], ['Take the bins out', 5]];
+const ed = (id) => document.getElementById(`ed-${id}`);
+function el(tag, props, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+function showWidget() {
+  ed('list').replaceChildren(...saved.map(([name, at]) => el('li', {}, name, el('small', { textContent: WHEN[at] }))));
+  if (!saved.length) ed('list').append(el('li', { textContent: 'No upcoming reminders.' }));
+}
+function addRow(name, at, isNew) {
+  const field = el('input', { value: name, maxLength: 60, placeholder: 'What to be reminded about', ariaLabel: 'What to be reminded about' });
+  const when = el('select', { ariaLabel: 'When' }, ...WHEN.map((w, i) => el('option', { value: i, textContent: w, selected: i === at })));
+  const x = el('button', { type: 'button', className: 'x', textContent: '✕', ariaLabel: name ? `Remove ${name}` : 'Remove' });
+  const row = el('div', { className: 'er' }, field, x, when);
+  row.isNew = isNew;
+  x.addEventListener('click', () => {
+    row.remove();
+    ed('add').hidden = false;
+    ed('add').focus({ preventScroll: true });
+  });
+  ed('rows').append(row);
+  ed('add').hidden = ed('rows').children.length >= 5;
+  return field;
+}
+function openEditor() {
+  if (!ed('form').hidden) return;
+  fillEditor();
+  ed('form').hidden = false;
+  ed('open').hidden = true;
+  ed('form').querySelector('input, button').focus({ preventScroll: true });
+}
+function fillEditor() {
+  ed('rows').replaceChildren();
+  ed('add').hidden = false;
+  ed('err').hidden = true;
+  for (const [name, at] of saved) addRow(name, at, false);
+}
+function closeEditor() {
+  ed('form').hidden = true;
+  ed('open').hidden = false;
+  ed('open').focus({ preventScroll: true });
+}
+ed('add').addEventListener('click', () => addRow('', 3, true).focus());
+ed('cancel').addEventListener('click', closeEditor);
+ed('open').addEventListener('click', openEditor);
+ed('widget').addEventListener('click', openEditor);
+ed('widget').addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  openEditor();
+});
+ed('form').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeEditor();
+});
+ed('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const next = [];
+  for (const row of ed('rows').children) {
+    const field = row.querySelector('input');
+    const name = field.value.trim();
+    if (name) next.push([name, Number(row.querySelector('select').value)]);
+    else if (!row.isNew) {
+      ed('err').hidden = false;
+      field.focus();
+      return;
+    }
+  }
+  saved = next.sort((a, b) => a[1] - b[1]);
+  showWidget();
+  closeEditor();
+});
+showWidget();
+fillEditor();
