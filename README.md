@@ -14,7 +14,7 @@ Read [PRIVACY.md](PRIVACY.md) for exactly what is processed, what is stored and 
 
 You need Windows 10 or 11 (64-bit), about 400 MB of free space, and a microphone if you want to talk to it. You don't need Python, administrator rights or an account with Emerus.
 
-1. Download [Emerus-Setup-0.7.1-with-barks.exe](https://github.com/siddhayearnav/Emerus/releases/download/v0.7.1/Emerus-Setup-0.7.1-with-barks.exe) (about 192 MB). Newer versions, when there are any, are on the [releases page](https://github.com/siddhayearnav/Emerus/releases/latest).
+1. Download [Emerus-Setup-0.7.2-with-barks.exe](https://github.com/siddhayearnav/Emerus/releases/download/v0.7.2/Emerus-Setup-0.7.2-with-barks.exe) (about 192 MB). Newer versions, when there are any, are on the [releases page](https://github.com/siddhayearnav/Emerus/releases/latest).
 2. Open the file. The setup file isn't signed, so Windows may say "Windows protected your PC". If you downloaded it from this page, choose **More info**, then **Run anyway**.
 3. Follow the steps. You can choose to start Emerus when you sign in to Windows, and to put an icon on the desktop.
 4. Say "Hey Emerus", or click the shark in the system tray and type.
